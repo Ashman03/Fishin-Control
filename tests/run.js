@@ -1113,6 +1113,16 @@ await describe('closures', async () => {
     assert(
       ids('2027-07-15', 'miara').includes('snapper') && !ids('2027-08-16', 'miara').includes('snapper')
     ));
+  await it('Australian bass 1 Jun – 31 Aug, at every ramp', () => {
+    for (const { id } of ZONES)
+      assert(
+        ids('2027-06-01', id).includes('bass') &&
+          ids('2027-08-31', id).includes('bass') &&
+          !ids('2027-05-31', id).includes('bass') &&
+          !ids('2027-09-01', id).includes('bass'),
+        id
+      );
+  });
   await it('upcoming closures look ahead two weeks', () => {
     const up = cl.upcomingClosures(new Date('2026-10-04T12:00'), z('burnett'));
     assert(up.length === 1 && up[0].closure.id === 'crff' && up[0].starts.getDate() === 8);
