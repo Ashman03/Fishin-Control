@@ -221,6 +221,7 @@ export async function attempt(url, timeoutMs = TUNING.fetchTimeoutMs) {
     try {
       json = await r.json();
     } catch (e) {
+      if (e.name === 'AbortError') throw e; // stalled part-way through the reply
       /* non-JSON error body */
     }
     if (!r.ok) {
@@ -244,6 +245,7 @@ export async function attempt(url, timeoutMs = TUNING.fetchTimeoutMs) {
     return {
       ok: false,
       status: 0,
+      timedOut: e.name === 'AbortError',
       error: e.name === 'AbortError' ? 'timed out' : 'no connection (' + e.message + ')'
     };
   } finally {
@@ -338,7 +340,11 @@ export async function getData(onProgress = () => {}) {
   let wave = mar.ok && hasWaves(mar.json) ? mar : null,
     backup = false;
   if (!wave) {
-    const alt = await attempt(marineUrl(MODELS.waveFallback, { vars: WAVE_VARS }));
+    // both live on the same server: if it hung, the backup gets a short try, not a second full wait
+    const alt = await attempt(
+      marineUrl(MODELS.waveFallback, { vars: WAVE_VARS }),
+      mar.timedOut ? TUNING.retryTimeoutMs : TUNING.fetchTimeoutMs
+    );
     if (alt.ok && hasWaves(alt.json)) [wave, backup] = [alt, true];
   }
   record(

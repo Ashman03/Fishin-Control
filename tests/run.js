@@ -1217,6 +1217,7 @@ await describe('alerts', async () => {
     assert(/if \(!canAlert\(raw\)\) return \{ checked: false \}/.test(read('sw.js')), 'background check');
     assert(/!demo && canAlert\(raw\)\) await checkGoDays\(\)/.test(read('app.js')), 'page check');
   });
+  const early = new Date(2026, 9, 14, 5); // before the window opens
   const win = [{ a: new Date(2026, 9, 14, 6), b: new Date(2026, 9, 14, 10) }];
   const day = (ds, overall, w = win) => ({
     ds,
@@ -1227,14 +1228,14 @@ await describe('alerts', async () => {
   await it('a go day for alerts is one the app calls Go: 75 or more, not 70', () =>
     assert(
       al
-        .goDays([day('a', 70), day('b', 74), day('c', 75), day('d', 88)])
+        .goDays([day('a', 70), day('b', 74), day('c', 75), day('d', 88)], early)
         .map(d => d.ds)
         .join() === 'c,d'
     ));
   await it('a go-day alert always has a launch window to name', () =>
     assert(
       al
-        .goDays([day('a', 90, []), day('b', 90)])
+        .goDays([day('a', 90, []), day('b', 90)], early)
         .map(d => d.ds + d.from)
         .join() === 'b06:00'
     ));
@@ -1477,7 +1478,7 @@ await describe('ui', async () => {
       assert(!/class="halo"|<text[^>]*\bstroke/.test(svg), z.id + ': outlined text');
       const pills = [
         ...svg.matchAll(
-          /<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="24"[^>]*\/>\s*<text x="([\d.]+)"[^>]*font-size="([\d.]+)"[^>]*>([^<]+)</g
+          /<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="30"[^>]*\/>\s*<text x="([\d.]+)"[^>]*font-size="([\d.]+)"[^>]*>([^<]+)</g
         )
       ];
       assert(pills.length === ZONES.length, z.id + ': ' + pills.length + ' name pills');
@@ -1497,9 +1498,9 @@ await describe('ui', async () => {
       ];
       assert(labels.length === 2, z.id + ': ' + labels.length + ' ring labels');
       for (const [, x, y, text] of labels) {
-        const w = textWidth(text, 12, 1.92);
+        const w = textWidth(text, 19, 1.9);
         for (let i = 0; i <= 4; i++)
-          for (const dy of [-9, -4, 1])
+          for (const dy of [-14, -7, 1])
             assert(!onLand(+x + (w * i) / 4, +y + dy), z.id + ': ' + text + ' sits on the land');
       }
     }
@@ -1632,12 +1633,12 @@ await describe('ui', async () => {
     });
     assert(e.wind === null && e.swell === null && e.tide === 'unknown' && e.moon);
   });
-  await it('the caution and advisory panel has eight stations', () => {
+  await it('the caution and advisory panel has nine stations', () => {
     state.tab = 'plan';
     state.sel = 0;
     state.zsel = null;
     ui.render();
-    assert((nodes.app.innerHTML.match(/class="adv-row"/g) || []).length === 8);
+    assert((nodes.app.innerHTML.match(/class="adv-row"/g) || []).length === 9);
     assert(/adv-s (go|hold|nogo)/.test(nodes.app.innerHTML));
   });
   await it('Models station follows the ensemble: 100% of runs is never NO GO', () => {
@@ -1694,7 +1695,7 @@ await describe('ui', async () => {
     state.sel = 1;
     ui.render();
     const html = nodes.app.innerHTML;
-    const bars = [...html.matchAll(/class="bar" style="--s:(\d+);/g)].map(m => +m[1]);
+    const bars = [...html.matchAll(/class="bar" aria-hidden="true" style="--s:(\d+);/g)].map(m => +m[1]);
     assert(bars.join() === state.days.map(d => d.overall).join(), bars.join() + ' vs scores');
     const pressed = [...html.matchAll(/data-i="(\d+)" aria-pressed="true"/g)].map(m => m[1]);
     assert(pressed.join() === '1', 'pressed: ' + pressed.join());
@@ -1853,7 +1854,7 @@ await describe('ui', async () => {
       'four screws'
     );
     assert(/<h2 class="sect">Caution and advisory panel/.test(annun), 'heading inside the bezel');
-    assert((annun.match(/class="adv-row"/g) || []).length === 8, 'eight keys inside the bezel');
+    assert((annun.match(/class="adv-row"/g) || []).length === 9, 'nine keys inside the bezel');
     state.view = 'ocean';
   });
   await it('each key reads call, then station large, then figure', async () => {
@@ -1941,7 +1942,7 @@ await describe('ui', async () => {
     const wide = wideCss(css);
     assert(!/\.deck > \.grid \{[^}]*\n\s*columns:/.test(wide), 'still flows down newspaper columns');
     assert(
-      /\.deck\.ocean > \.grid \{\s*grid-template-areas: 'cond tide' 'plan biting' 'checks checks';/.test(
+      /\.deck\.ocean > \.grid \{\s*grid-template-areas: 'cond tide' 'plan plan' 'biting biting' 'checks checks';/.test(
         wide
       ),
       'ocean pairs'
@@ -1951,24 +1952,19 @@ await describe('ui', async () => {
       'river pairs'
     );
     assert(
-      /grid-template-areas: 'plan checks' 'biting biting';/.test(wide),
-      'ocean at 1180: plan beside checks, fish under both'
+      /grid-template-areas: 'cond tide plan' 'biting biting checks';/.test(wide),
+      'ocean at 1180: three cards a row, fish beside the checks'
     );
     assert(/\.grid section > \.panel \{\s*flex: 1;/.test(wide), 'paired cards do not end level');
     state.tab = 'plan';
     state.view = 'ocean';
     ui.render();
     const html = nodes.app.innerHTML;
-    const stack = html.slice(html.indexOf('class="gstack"'), html.indexOf('class="gmain"'));
-    assert(stack.includes('class="cond"') && stack.includes('class="tide"'), 'conditions and tide stack');
-    const main = html.slice(html.indexOf('class="gmain"'));
-    ['class="plan"', 'class="biting"', 'class="checks"'].forEach(c => assert(main.includes(c), c));
-    // on a phone the groups are not boxes, so the order there is unchanged
-    assert(
-      /\.gstack,\s*\.gmain \{\s*display: contents;/.test(
-        css.slice(0, css.indexOf('@media (min-width: 900px)'))
-      )
+    // each card is a cell of the one grid, and the phone's order is the order written
+    const cards = [...html.slice(html.indexOf('class="grid"')).matchAll(/<section class="(\w+)"/g)].map(
+      m => m[1]
     );
+    assert(cards.join() === 'cond,tide,plan,biting,checks', cards.join());
   });
   await it('critique 2: the daily score shows the launch and bite figures it is made from', () => {
     state.tab = 'plan';
@@ -2112,11 +2108,11 @@ await describe('ui', async () => {
         css.match(new RegExp(sel.replace(/[.()]/g, '\\$&') + ' \\{[^}]*?' + prop + ': ([\\d.]+)px'))[1]
       );
     assert(/\.links a,\s*\.links button \{[^}]*min-height: 44px/.test(css), 'links');
-    assert(px('.checks .links a', 'min-height') >= 40, 'pre-launch links');
+    assert(px('.checks .links a', 'min-height') >= 48, 'pre-launch links');
     assert(px('summary', 'min-height') >= 44, 'fold rows');
     assert(px('.tm-unit i', 'font-size') >= 11, 'countdown labels');
     assert(px('.tag', 'font-size') >= 11, 'ramp tags');
-    assert(/\.tabs button \{[^}]*font-size: 11px/.test(css), 'sections bar labels');
+    assert(/\.tabs button \{[^}]*font-size: 12px/.test(css), 'sections bar labels');
     state.tab = 'plan';
     state.view = 'ocean';
     ui.render();
@@ -2588,8 +2584,6 @@ await describe('ui', async () => {
   });
   await it('saving a session keeps what was caught, the rating and the notes, then clears the form', () => {
     const today = util.isoDay(new Date());
-    nodes.ld = { value: today };
-    nodes.lr = { value: 'burnett' };
     nodes.lnotes = { value: 'early bite' };
     state.logDraft = {
       date: today,
@@ -2605,7 +2599,7 @@ await describe('ui', async () => {
     assert(e.species === 'Snapper, Grass sweetlip' && e.rating === 3 && !('mark' in e), JSON.stringify(e));
     assert(e.notes === 'early bite' && state.logDraft === null, 'notes kept, form cleared');
     state.log = state.log.slice(0, n);
-    ['ld', 'lr', 'lnotes'].forEach(k => delete nodes[k]);
+    delete nodes.lnotes;
   });
   await it('the map is a group of controls, not an image (an image hides its buttons from screen readers)', async () => {
     const { mapSVG } = await imp('map');
@@ -2615,7 +2609,9 @@ await describe('ui', async () => {
   await it('a go-day alert can open the app on its day', () => {
     state.tab = 'log';
     const target = state.days[3].ds;
-    assert(ui.selectDay(target) === true && state.days[state.sel].ds === target && state.tab === 'plan');
+    assert(
+      ui.selectDay(target, true) === true && state.days[state.sel].ds === target && state.tab === 'plan'
+    );
     assert(ui.selectDay('1999-01-01') === false, 'unknown day');
     state.view = 'river';
     ui.selectDay(target, true);
@@ -3035,7 +3031,7 @@ await describe('flight log', async () => {
       }
     }
     assert(
-      /<svg viewBox="0 0 420 170" role="img" aria-label="Swell, wind and gusts through the day">/.test(
+      /<svg viewBox="0 0 340 170" role="img" aria-label="Swell, wind and gusts through the day">/.test(
         nodes.app.innerHTML
       ),
       'hourly chart'
@@ -3047,7 +3043,7 @@ await describe('flight log', async () => {
     await settle();
     const html = nodes.app.innerHTML;
     assert(served.includes(history.hoursUrl('2026-09')), 'month of hours fetched');
-    assert(/Looking back/.test(html) && /SWELL LIMIT 0.7 M/.test(html), 'hero and chart');
+    assert(/Looking back/.test(html) && /Limits: 0\.7 m, 10 kn, gusts 12 kn/.test(html), 'hero and chart');
     assert(
       /data-act="histPick"/.test(html) && (html.match(/data-act="histRamp"/g) || []).length === ZONES.length,
       'ramp picker and site list'
@@ -3112,7 +3108,10 @@ await describe('flight log', async () => {
     ui.ACTIONS.histView({ dataset: { view: 'month' } });
     const m = nodes.app.innerHTML;
     assert(
-      />0\.7<\/text>/.test(m) && />10<\/text>/.test(m) && /Limits \(0\.7 m, 10 kn\)/.test(m),
+      />0\.7<\/text>/.test(m) &&
+        />10<\/text>/.test(m) &&
+        />12<\/text>/.test(m) &&
+        /Limits: 0\.7 m, 10 kn, gusts 12 kn/.test(m),
       'limit lines'
     );
     ui.ACTIONS.histView({ dataset: { view: 'year' } });
@@ -3250,6 +3249,620 @@ await describe('flight log', async () => {
       /url\.href\.startsWith\(HISTORY_BASE\)\)\s*return e\.respondWith\(forecast\(e\)\)/.test(sw),
       sw.slice(0, 0)
     );
+  });
+});
+
+/* ── full review, December 2026 ─────────────────────────────────────────── */
+
+await describe('full review, December 2026', async () => {
+  const fs = await import('fs');
+  const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const nodes = {};
+  // the notes field exists only when a test puts one there
+  const el = id => (nodes[id] = nodes[id] || (id === 'lnotes' ? null : { innerHTML: '', value: '' }));
+  globalThis.document = { getElementById: el };
+  const mem = {};
+  let full = false;
+  globalThis.localStorage = {
+    getItem: k => mem[k] ?? null,
+    setItem(k, v) {
+      if (full) throw new Error('QuotaExceededError');
+      mem[k] = v;
+    },
+    removeItem: k => delete mem[k]
+  };
+  globalThis.window = { scrollTo() {} };
+  const [ui, al, history] = await Promise.all(['ui', 'alerts', 'history'].map(imp));
+  const { state } = store;
+  const HR = util.HOUR;
+  const show = (raw, over = {}) => {
+    state.raw = raw;
+    Object.assign(state, { tab: 'plan', view: 'ocean', sel: 0, zsel: null, demo: false }, over);
+    ui.rebuild();
+    return nodes.app.innerHTML;
+  };
+  const dayAt = (d, h) => new Date(+d.d0 + h * HR);
+  const zone = (id, score, ...hours) => ({
+    z: ZONES.find(z => z.id === id),
+    score,
+    win: hours.map(([a, b]) => ({ a: new Date(2026, 9, 14, a), b: new Date(2026, 9, 14, b) }))
+  });
+
+  /** A calm forecast whose swell copy was saved `daysOld` days ago, so it stops that much sooner. */
+  const oldSwell = daysOld => {
+    const raw = calm();
+    raw.mar.forEach(p => {
+      const n = p.hourly.time.length - daysOld * 24;
+      for (const k of Object.keys(p.hourly)) p.hourly[k] = p.hourly[k].slice(0, n);
+    });
+    return raw;
+  };
+
+  await it('1: a day the saved swell copy does not reach is never a Go', () => {
+    const fresh = model.build(calm(), { cfg: CFG, log: [] }).days;
+    const days = model.build(oldSwell(3), { cfg: CFG, log: [] }).days;
+    const n = days.length;
+    assert(fresh[n - 1].overall >= 75, 'the fixture is calm enough to be a Go: ' + fresh[n - 1].overall);
+    for (const d of days.slice(-3)) {
+      assert(d.overall <= config.TUNING.capNoWaves, d.ds + ' scored ' + d.overall);
+      assert(d.noWaves && d.swellStops && /saved swell forecast stops/.test(d.caps.join()), d.ds);
+    }
+    // the days it does reach are untouched
+    days.slice(0, -3).forEach((d, i) => assert(d.overall === fresh[i].overall && !d.noWaves, d.ds));
+  });
+  await it('1: an hour missing inside a good swell forecast still reads as 0 m, as Ashley chose', () => {
+    const raw = calm();
+    raw.mar.forEach(p => (p.hourly.swell_wave_height[60] = null));
+    model.build(raw, { cfg: CFG, log: [] }).days.forEach(d => assert(!d.noWaves, d.ds));
+  });
+  await it('1: that day says there is no swell forecast, and never shows 0.0 m or a countdown', () => {
+    const html = show(oldSwell(3), { sel: state.days.length - 1 });
+    assert(/swell saved on this phone stops before this day/.test(html), 'no banner');
+    assert(!/swell 0\.0/.test(html) && /no swell data/.test(html), 'tag');
+    assert(/<dt>Swell<\/dt><dd class="num">no data<\/dd>/.test(html), 'top card');
+    assert(!/stroke="var\(--sky\)" stroke-width="2.4"/.test(html), 'a flat swell line is drawn');
+    const none = calm();
+    none.noWaves = true;
+    show(none);
+    assert(ui.nextWindow(state.days[0].d0) === null, 'counting down to a day with no swell forecast');
+  });
+  await it('1: a session logged on a day with no swell forecast is not stamped flat calm', () => {
+    show(oldSwell(3));
+    const d = state.days[state.days.length - 1];
+    const e = ui.logEntry({ date: d.ds, ramp: 'burnett', picked: [], notes: '' }, 2, {
+      days: state.days,
+      past: []
+    });
+    assert(e.wind != null && e.swell === null, JSON.stringify(e));
+  });
+  await it('2: with sample data there is no countdown, and the call says it is not real', () => {
+    const html = show(calm(), { demo: true });
+    assert(/No live forecast, so no countdown/.test(html) && !/data-from=/.test(html), 'countdown');
+    assert(/Sample, not a real call/.test(html), 'top card');
+    show(calm());
+  });
+  await it('2 and 14: when the swell service hangs, its backup gets a short try', async () => {
+    const real = globalThis.fetch;
+    const wind = calm().fc;
+    const { fetchTimeoutMs, retryTimeoutMs } = config.TUNING;
+    const waits = [];
+    const timer = globalThis.setTimeout;
+    globalThis.setTimeout = (fn, ms, ...a) => {
+      if (ms >= 1000) waits.push(ms);
+      return timer(fn, ms >= 1000 ? 5 : ms, ...a);
+    };
+    globalThis.fetch = (url, { signal }) =>
+      String(url).includes('marine')
+        ? new Promise((_, no) =>
+            signal.addEventListener('abort', () => no(Object.assign(new Error('x'), { name: 'AbortError' })))
+          )
+        : Promise.resolve({ ok: true, status: 200, headers: null, json: async () => wind });
+    const warn = console.warn;
+    console.warn = () => {};
+    await data.getData(() => {}).catch(() => {});
+    console.warn = warn;
+    globalThis.fetch = real;
+    globalThis.setTimeout = timer;
+    assert(retryTimeoutMs < fetchTimeoutMs && waits.includes(retryTimeoutMs), waits.join());
+  });
+
+  /** sw.js run on its own: its imports stubbed, its caches in memory and its waits cut to a few ms. */
+  const worker = (fetchImpl, stored = {}) => {
+    const on = {};
+    const src = read('sw.js')
+      .replace(/^import[\s\S]*?from '[^']+';/gm, '')
+      .replace(/APP_WAIT_MS = \d+/, 'APP_WAIT_MS = 20')
+      .replace(/FORECAST_WAIT_MS = \d+/, 'FORECAST_WAIT_MS = 30');
+    const put = [];
+    const key = r => (typeof r === 'string' ? r : r.url);
+    const caches = {
+      match: async r => (stored[key(r)] ? stored[key(r)].clone() : undefined),
+      open: async () => ({ put: async r => put.push(key(r)), addAll: async () => {} }),
+      keys: async () => []
+    };
+    const self = {
+      addEventListener: (t, f) => (on[t] = f),
+      registration: {},
+      location: { origin: 'https://x' }
+    };
+    new Function('self', 'caches', 'fetch', 'HISTORY_BASE', 'location', 'SYNC_TAG', 'STATE_CACHE', src)(
+      self,
+      caches,
+      fetchImpl,
+      'https://hist/',
+      self.location,
+      't',
+      's'
+    );
+    const ask = (url, extra = {}) =>
+      new Promise((yes, no) => {
+        const request = { url, method: 'GET', mode: 'cors', destination: '', ...extra };
+        let took = false;
+        on.fetch({
+          request,
+          clientId: extra.clientId,
+          resultingClientId: extra.resultingClientId,
+          waitUntil() {},
+          respondWith: p => ((took = true), Promise.resolve(p).then(yes, no))
+        });
+        if (!took) no(new Error('not handled: ' + url));
+        setTimeout(no, 1000, new Error('still waiting: ' + url));
+      });
+    return { ask, put };
+  };
+  const never = () => new Promise(() => {});
+  const WIND = 'https://api.open-meteo.com/v1/forecast?x=1';
+
+  await it('2: a forecast service that hangs is answered from the phone’s copy, before the page gives up', async () => {
+    const { ask } = worker(never, { [WIND]: new Response('{"a":1}', { headers: { 'x-fc-saved-at': '5' } }) });
+    const r = await ask(WIND);
+    assert(r.headers.get('x-fc-cached') === '1' && (await r.text()) === '{"a":1}', 'saved copy');
+    assert(/slow/.test(r.headers.get('x-fc-reason')), r.headers.get('x-fc-reason'));
+    const wait = +read('sw.js').match(/FORECAST_WAIT_MS = (\d+)/)[1];
+    assert(wait + 2000 < config.TUNING.fetchTimeoutMs, 'the page would give up first');
+  });
+  await it('2: a forecast that answers in time is live, and stored', async () => {
+    const { ask, put } = worker(async () => new Response('{"a":2}'), { [WIND]: new Response('{"a":1}') });
+    const r = await ask(WIND);
+    assert((await r.text()) === '{"a":2}' && !r.headers.get('x-fc-cached'), 'live');
+    await new Promise(f => setTimeout(f, 5));
+    assert(put.includes(WIND), 'stored for next time');
+  });
+  await it('3: on a weak signal the app opens from the phone’s copy instead of a blank screen', async () => {
+    const files = { 'https://x/': new Response('page'), 'https://x/ui.js': new Response('old ui') };
+    const page = { mode: 'navigate', destination: 'document', resultingClientId: 'c1' };
+    const { ask } = worker(never, files);
+    assert((await (await ask('https://x/', page)).text()) === 'page', 'page');
+    // with the signal back a moment later, that page still gets the code it was saved with
+    let live = false;
+    const later = worker(() => (live ? Promise.resolve(new Response('new ui')) : never()), files);
+    await later.ask('https://x/', page);
+    live = true;
+    const script = { destination: 'script' };
+    const text = async o => (await later.ask('https://x/ui.js', { ...script, ...o })).text();
+    assert((await text({ clientId: 'c1' })) === 'old ui', 'new code paired with an old page');
+    assert((await text({ clientId: 'c2' })) === 'new ui', 'a page that loaded live gets live code');
+  });
+  await it('3: with no copy to open, a slow first visit is still waited for', async () => {
+    const slow = () => new Promise(f => setTimeout(f, 60, new Response('page')));
+    const { ask } = worker(slow);
+    assert(
+      (await (await ask('https://x/', { mode: 'navigate', destination: 'document' })).text()) === 'page'
+    );
+  });
+
+  await it('4: once today’s last window has closed the day is not a Go', () => {
+    const day = {
+      overall: 90,
+      river: 60,
+      zones: [zone('burnett', 92, [6, 11]), zone('elliott', 80, [6, 9])]
+    };
+    assert(ui.dayCall(day, new Date(2026, 9, 14, 10))[0] === 'Go', 'still open');
+    const [word, why] = ui.dayCall(day, new Date(2026, 9, 14, 13));
+    assert(word === 'Window closed' && /Burnett Heads closed at 11:00/.test(why), word + ': ' + why);
+    // the best ramp's has closed but another is open: that ramp is named, and its own colour rules
+    day.zones[1] = zone('elliott', 60, [6, 15]);
+    const other = ui.dayCall(day, new Date(2026, 9, 14, 13));
+    assert(other[0] === 'Worth a look' && /Elliott Heads has one 06:00–15:00/.test(other[1]), other.join());
+    // a no go day keeps its own word
+    assert(ui.dayCall({ ...day, overall: 20 }, new Date(2026, 9, 14, 23))[0] === 'River day');
+  });
+  await it('4: no alert or banner for a window that has closed', () => {
+    const day = { ds: '2026-10-14', past: false, overall: 90, zones: [zone('burnett', 92, [6, 11])] };
+    const now = al.goDays([day], new Date(2026, 9, 14, 8));
+    assert(now.length === 1 && now[0].until === +new Date(2026, 9, 14, 11), JSON.stringify(now));
+    assert(al.goDays([day], new Date(2026, 9, 14, 12)).length === 0, 'alerted after it closed');
+    const banner = until => {
+      state.freshGo = [
+        { ds: state.days[1].ds, score: 90, ramp: 'Burnett Heads', from: '06:00', to: '11:00', until }
+      ];
+      ui.render();
+      return /New go day/.test(nodes.app.innerHTML);
+    };
+    assert(banner(Date.now() + HR) && !banner(Date.now() - HR), 'banner outlives the window');
+    state.freshGo = [];
+  });
+  await it('4: the page is redrawn when one of today’s windows opens or closes', () => {
+    show(calm());
+    const w = state.days[0].zones[0].win[0];
+    const n = t => ui.windowEdges(new Date(t));
+    assert(n(+w.a - 1000) < n(+w.a + 1000) && n(+w.b - 1000) < n(+w.b + 1000), 'edges not counted');
+    assert(/n !== edges[^\n]*\) render\(\)/.test(read('app.js')), 'the clock does not redraw the page');
+  });
+  await it('5: the top card gives the launch window’s figures, not the whole day’s', () => {
+    // calm to noon, then a blow that has nothing to do with the morning's window
+    const raw = calm();
+    raw.fc.forEach(p =>
+      p.hourly.time.forEach((t, k) => {
+        if (+t.slice(11, 13) >= 13) {
+          p.hourly.wind_speed_10m[k] = 18;
+          p.hourly.wind_gusts_10m[k] = 27;
+        }
+      })
+    );
+    const html = show(raw, { sel: 1 });
+    const card = html.match(/<dl class="readout">[\s\S]*?<\/dl>/)[0];
+    assert(/<dt>Gusts<\/dt><dd class="num">to 8 kn/.test(card), card);
+    assert(!/18|27/.test(card), 'the afternoon blow is in the card: ' + card);
+    const end = util.hhmm(state.days[1].zones[0].win[0].b);
+    assert(card.includes('–' + end), 'the window is named');
+  });
+  await it('16: a second window is named, and the figures are for the longest', () => {
+    const raw = calm();
+    raw.fc.forEach(p =>
+      p.hourly.time.forEach((t, k) => {
+        if ([8, 9].includes(+t.slice(11, 13))) p.hourly.wind_gusts_10m[k] = 20;
+      })
+    );
+    const html = show(raw, { sel: 1 });
+    const z = state.days[1].zones[0];
+    assert(z.win.length === 2 && z.win[1].b - z.win[1].a > z.win[0].b - z.win[0].a, 'fixture: two windows');
+    assert(model.mainWindow(z) === z.win[1], 'longest');
+    const t = w => util.hhmm(w.a) + '–' + util.hhmm(w.b);
+    assert(html.includes(`${t(z.win[1])} <span class="also">also ${t(z.win[0])}</span>`), 'both named');
+    // today, one that has closed gives way to one still to come
+    assert(model.mainWindow({ win: [z.win[1], z.win[0]] }, new Date(+z.win[0].b - 1)) === z.win[1]);
+    assert(model.mainWindow({ win: [] }) === null, 'none');
+  });
+  await it('6: a good bite cannot lift a no go launch score to amber', () => {
+    assert(util.heldByLaunch(48, 41) === 41 && util.heldByLaunch(48, 42) === 48, 'the line');
+    assert(util.heldByLaunch(30, 20) === 30, 'never raises');
+    assert(/heldByLaunch\(o\.overall, b\.score\)/.test(read('history.js')), 'the Flight log’s stored days');
+    // a day blown out for all but its edges, with the fish biting: 34 launch, 72 bite, was a 44 "Hold"
+    const raw = calm();
+    raw.fc.forEach(p =>
+      p.hourly.time.forEach((t, k) => {
+        const v = 10 + 3 * Math.sin(((k - 6) * Math.PI) / 12);
+        p.hourly.wind_speed_10m[k] = v;
+        p.hourly.wind_gusts_10m[k] = v * 1.25;
+        p.hourly.wind_direction_10m[k] = 200;
+      })
+    );
+    const days = model.build(raw, { cfg: CFG, log: [] }).days;
+    const held = days.filter(d => d.caps.includes('the launch score is a no go'));
+    assert(held.length && held.every(d => d.overall === 41), 'fixture: a bite that would have lifted it');
+    days.forEach(d => assert(d.zones[0].score >= 42 || d.overall < 42, `${d.zones[0].score} → ${d.overall}`));
+  });
+  await it('8: the March tip does not send you after Spanish mackerel in their closed season', async () => {
+    const { activeClosures } = await imp('closures');
+    const note = config.SEASON[2].note;
+    assert(/closed from 1 to 21 March/.test(note), note);
+    const shut = d =>
+      activeClosures(new Date(2027, 2, d), ZONES[0]).some(c => /spanish mackerel/i.test(c.title));
+    assert(shut(1) && shut(21) && !shut(22), 'the tip’s dates are the closure’s');
+  });
+  await it('9: bar risk is on the panel, one colour everywhere, and never on a river session', () => {
+    show(calm());
+    const d = state.days[0];
+    const z = d.zones[0];
+    const at = max => {
+      z.barMax = max;
+      z.barWin = max >= 2 ? [{ a: dayAt(d, 13), b: dayAt(d, 15), max }] : [];
+      ui.render();
+      return nodes.app.innerHTML;
+    };
+    const lamp = html => html.match(/data-st="(\w+)"[^>]*>(?:(?!data-st)[\s\S])*?>Bar</)?.[1];
+    let html = at(2);
+    assert(lamp(html) === 'hold', 'panel at 2: ' + lamp(html));
+    assert(
+      /class="tag mid">bar risk/.test(html) && /<dd class="a num">Wind against tide 13:00–15:00/.test(html)
+    );
+    html = at(3);
+    assert(lamp(html) === 'nogo', 'panel at 3: ' + lamp(html));
+    assert(/class="tag bad">bar risk/.test(html) && /<dd class="r num">Wind against tide/.test(html), 'red');
+    assert(lamp(at(0)) === 'go', 'panel with none');
+    d.zones.forEach(q => q.hours.forEach(h => (h.bar = 3)));
+    assert(
+      advice.sessions(d, z, true).every(s => s.bar === 0),
+      'a river session carries bar risk'
+    );
+  });
+  await it('a limit lamp never reads GO over a figure that breaks the limit', () => {
+    // wind inside 10 kn for three hours at first light, 14 kn for the rest; gusts never inside, so no window
+    const raw = calm();
+    raw.fc.forEach(p =>
+      p.hourly.time.forEach((t, k) => {
+        const early = [6, 7, 8].includes(+t.slice(11, 13));
+        p.hourly.wind_speed_10m[k] = early ? 9 : 14;
+        p.hourly.wind_gusts_10m[k] = 20;
+      })
+    );
+    const lamp = (html, k) =>
+      html.match(new RegExp(`data-st="(\\w+)"[^>]*>(?:(?!data-st)[\\s\\S])*?>${k}<`))[1];
+    const html = show(raw, { sel: 1 });
+    assert(lamp(html, 'Wind') === 'hold', 'Wind ' + lamp(html, 'Wind'));
+    assert(lamp(html, 'Gusts') === 'nogo' && lamp(html, 'Swell') === 'go', 'the others');
+    const fine = show(calm(), { sel: 1 });
+    assert(
+      ['Swell', 'Wind', 'Gusts'].every(k => lamp(fine, k) === 'go'),
+      'a calm day'
+    );
+  });
+  await it('11: the limits are drawn in the chart margins at a readable size, gusts included', () => {
+    // a blowy day squeezes the wind scale, which brings the wind and gust limits close together
+    for (const raw of [calm(), fixture({ wind: 25, gust: 40, swell: 0.6 })]) {
+      const html = show(raw);
+      const svg = html.match(/<svg viewBox="0 0 340 170" role="img" aria-label="Swell[\s\S]*?<\/svg>/)[0];
+      const labels = [
+        ...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="(\d+)"[^>]*>([^<]+)</g)
+      ];
+      assert(
+        labels.every(l => +l[3] >= 12),
+        'small figures'
+      );
+      const find = v => labels.find(l => l[4] === String(v));
+      assert(+find(DEFAULTS.maxSwell)[1] <= 30, 'swell limit in the left margin');
+      const [w, g] = [find(DEFAULTS.maxWind), find(DEFAULTS.maxGust)];
+      assert(+w[1] >= 310 && +g[1] >= 310, 'wind and gust limits in the right margin');
+      assert(Math.abs(w[2] - g[2]) >= 12, 'wind and gust limit figures overlap');
+    }
+  });
+
+  /* the phone's Back button, on a small stand-in for the browser's history */
+  const fakeHistory = () => {
+    const pile = [{ state: null }];
+    let i = 0;
+    const h = {
+      get state() {
+        return pile[i].state;
+      },
+      get length() {
+        return pile.length;
+      },
+      get at() {
+        return i;
+      },
+      pushState(s) {
+        pile.splice(++i, pile.length, { state: { ...s } });
+      },
+      replaceState(s) {
+        pile[i] = { state: { ...s } };
+      },
+      go(n) {
+        i += n;
+        ui.onBack({ state: pile[i].state });
+      }
+    };
+    return h;
+  };
+  await it('12: Back goes from a log to the Forecast, and from a day to the month it was opened from', () => {
+    show(calm());
+    const h = (globalThis.window.history = fakeHistory());
+    ui.startRoute();
+    const tab = t => ui.ACTIONS.tab({ dataset: { tab: t } });
+    tab('history');
+    tab('log'); // swaps with the Flight log: one Back, not two
+    assert(h.at === 1, 'depth ' + h.at);
+    h.go(-1);
+    assert(state.tab === 'plan' && h.at === 0, 'Back from the Catch log');
+    tab('history');
+    ui.ACTIONS.histView({ dataset: { view: 'month' } });
+    ui.ACTIONS.histDay({ dataset: { id: '2026-09-02' } });
+    assert(state.hist.view === 'day');
+    h.go(-1);
+    assert(state.tab === 'history' && state.hist.view === 'month', 'Back from a day');
+    ui.ACTIONS.histDay({ dataset: { id: '2026-09-02' } });
+    tab('plan'); // the Forecast tab drops the lot, so the next Back leaves the app
+    assert(state.tab === 'plan' && h.at === 0, 'home, at ' + h.at);
+    tab('log');
+    state.tab = 'plan';
+    ui.startRoute(); // a reload
+    assert(state.tab === 'log', 'a reload comes back to the tab that was open');
+    ui.selectDay(state.days[1].ds, true); // an alert
+    assert(state.tab === 'plan' && h.at === 0, 'an alert opens the Forecast');
+    delete globalThis.window.history;
+    assert(/addEventListener\('popstate', onBack\)/.test(read('app.js')), 'not wired up');
+  });
+
+  const log = () => JSON.parse(mem['fishin-log'] || '{"data":[]}').data;
+  const openLog = () => {
+    state.tab = 'log';
+    ui.render();
+    return nodes.app.innerHTML;
+  };
+  await it('7: a half-filled session survives tapping a day, a refresh and a restart', () => {
+    show(calm(), { log: [], logDraft: null });
+    openLog();
+    ui.ACTIONS.logSp({ dataset: { name: 'Snapper' } });
+    nodes.lnotes = { value: 'two on the run-out' };
+    ui.keepDraft(); // what typing does
+    delete nodes.lnotes;
+    ui.ACTIONS.day({ dataset: { i: 2 } });
+    ui.selectDay(state.days[2].ds); // what a refresh does
+    assert(state.tab === 'log', 'a refresh left the Catch log');
+    const kept = () => state.logDraft && state.logDraft.picked.join() + '/' + state.logDraft.notes;
+    assert(kept() === 'Snapper/two on the run-out', kept());
+    state.logDraft = null;
+    store.loadStored(); // the app opened again
+    assert(kept() === 'Snapper/two on the run-out', 'after a restart: ' + kept());
+    assert(/id === 'lnotes'\) keepDraft\(\)/.test(read('app.js')), 'typing is not wired up');
+    assert(/value="two on the run-out"/.test(openLog()), 'not shown');
+  });
+  await it('7: saving says so; a save the phone refuses says that, and keeps the form', () => {
+    const warn = console.warn;
+    console.warn = () => {};
+    full = true;
+    ui.ACTIONS.addLog();
+    full = false;
+    console.warn = warn;
+    assert(state.log.length === 0 && state.logDraft.notes === 'two on the run-out', 'form lost');
+    assert(/class="said bad">Not saved\./.test(nodes.app.innerHTML), 'silent failure');
+    ui.ACTIONS.addLog();
+    assert(log().length === 1 && state.logDraft === null && !mem['fishin-draft'], 'not saved');
+    assert(/class="said ok">Saved: /.test(nodes.app.innerHTML), 'no confirmation');
+    assert(/^Saved: /.test(nodes.live.textContent), 'not read out');
+    assert(/id="live" role="status"/.test(read('index.html')), 'nowhere to read it out from');
+  });
+  await it('7: a deleted session can be put back where it was', () => {
+    state.log = ['2026-12-01', '2026-12-02', '2026-12-03'].map((date, i) =>
+      store.cleanLogEntry({ id: 'e' + i, date, ramp: 'burnett', rating: 2, notes: 'n' + i })
+    );
+    ui.ACTIONS.delLog({ dataset: { id: 'e1' } });
+    assert(log().length === 2 && /data-act="undoDel"/.test(nodes.app.innerHTML), 'no Undo');
+    ui.ACTIONS.undoDel();
+    assert(
+      log()
+        .map(e => e.id)
+        .join() === 'e0,e1,e2',
+      log()
+        .map(e => e.id)
+        .join()
+    );
+    assert(!/data-act="undoDel"/.test(nodes.app.innerHTML), 'Undo still showing');
+  });
+  await it('7: a backup restores what is missing, and never doubles or drops a session', () => {
+    const text = store.backupText(state.log);
+    const r = store.restoreBackup(text, state.log.slice(0, 1));
+    assert(r.log.length === 3 && r.added === 2 && r.same === 1, JSON.stringify(r));
+    // two trips that read the same are both kept, and so is another phone's with a clashing id
+    const twins = ['a', 'b'].map(id => ({ ...state.log[0], id }));
+    assert(
+      store.restoreBackup(store.backupText(twins), []).added === 2,
+      'a second trip that day was dropped'
+    );
+    const other = store.restoreBackup(store.backupText([{ ...state.log[0], date: '2026-11-30' }]), state.log);
+    assert(other.added === 1 && new Set(other.log.map(e => e.id)).size === 4, 'clashing id');
+    const clash = store.backupText([{ ...state.log[0], date: '2026-11-30' }]);
+    assert(store.restoreBackup(clash, other.log).added === 0, 'a second restore doubled a clashing session');
+    assert(
+      store.restoreBackup('hello', []) === null && store.restoreBackup('{"a":1}', []) === null,
+      'any file'
+    );
+    // a file from elsewhere is cleaned like anything else read in
+    const odd = JSON.stringify({
+      log: [{ date: '2026-13-45', ramp: 'x' }, { date: '2026-12-05', ramp: 'x', rating: 99 }, 7]
+    });
+    const o = store.restoreBackup(odd, []).log;
+    assert(o.length === 1 && o[0].rating === config.RATINGS.length - 1, JSON.stringify(o));
+    state.log = state.log.slice(0, 1);
+    ui.restoreLog(text);
+    assert(log().length === 3 && /2 sessions added back/.test(nodes.app.innerHTML), 'through the page');
+    ui.restoreLog('not a backup');
+    assert(log().length === 3 && /isn(&#39;|')t a catch log backup/.test(nodes.app.innerHTML), 'wrong file');
+  });
+  await it('13: the date and ramp pickers open in place, and no day after today can be picked', () => {
+    show(calm(), { log: [], logDraft: null });
+    assert(!/<select|type="date"/.test(openLog()), 'a native pop-up');
+    ui.ACTIONS.logPick({ dataset: { id: 'date' } });
+    const today = util.isoDay(new Date());
+    const days = [
+      ...nodes.app.innerHTML.matchAll(/data-act="logDate" data-id="([\d-]+)"[^>]*?(disabled)?>/g)
+    ];
+    assert(days.length >= 28 && days.every(m => !!m[2] === m[1] > today), 'days after today');
+    ui.ACTIONS.logMonth({ dataset: { i: '-1' } });
+    const back = nodes.app.innerHTML.match(/data-act="logDate" data-id="([\d-]+)"/)[1];
+    assert(back < today.slice(0, 8), back);
+    ui.ACTIONS.logDate({ dataset: { id: back } });
+    assert(state.logDraft.date === back && !state.logPick, 'picked and closed');
+    ui.ACTIONS.logPick({ dataset: { id: 'ramp' } });
+    ui.ACTIONS.logRamp({ dataset: { z: 'woodgate' } });
+    assert(/class="hpick-v">Walkers Point \/ Woodgate</.test(nodes.app.innerHTML), 'ramp in full');
+    ui.ACTIONS.logPick({ dataset: { id: 'ramp' } });
+    assert(ui.closePickers() && !state.logPick, 'Escape or a tap elsewhere closes it');
+    ui.ACTIONS.logClear();
+    assert(!state.logDraft && !mem['fishin-draft'], 'cleared');
+  });
+  await it('15: a control’s spoken name includes the words and figures on it', () => {
+    const html = show(calm());
+    const strip = html.match(/<div class="strip"[\s\S]*?<\/section>/)[0];
+    assert(!/aria-label/.test(strip) && /class="vh"> out of 100/.test(strip), 'day buttons');
+    assert(!/class="(cal-c|ytile|day)"[^>]*aria-label/.test(read('ui.js')), 'Flight log buttons');
+    for (const [, name] of html.matchAll(/class="pin"[^>]*aria-label="([^"]+)"/g))
+      assert(/ \d+ out of 100$/.test(name), 'map pin: ' + name);
+  });
+  await it('18: everything tapped on a phone is thumb-sized', () => {
+    const css = read('styles.css').split('@media (min-width: 900px)')[0];
+    const tall = sel =>
+      Math.max(
+        0,
+        ...[
+          ...css.matchAll(
+            new RegExp(`(?:^|\\n|,\\n)${sel.replace(/\./g, '\\.')}(?:,\\n[^{]*)? \\{([^}]*)\\}`, 'g')
+          )
+        ]
+          .flatMap(m => [...m[1].matchAll(/(?:min-)?height: (\d+)px/g)])
+          .map(m => +m[1])
+      );
+    for (const s of [
+      '.iconbtn',
+      '.del',
+      '.ghost',
+      '.save',
+      '.switch button',
+      '.hlink',
+      '.hnav .ghost',
+      '.rate button'
+    ])
+      assert(tall(s) >= 48, s + ' is ' + tall(s) + ' px');
+    assert(tall('.chips button') >= 44, 'species chips');
+  });
+  await it('19: no text in the app is set under 12 px', () => {
+    const small = [...read('styles.css').matchAll(/font-size: ([\d.]+)px/g)]
+      .map(m => +m[1])
+      .filter(n => n < 12);
+    // 8 and 10 are the chart figures on a wide panel, which the chart then scales back up
+    assert(small.join() === '10,8', small.join());
+    const map = read('map.js');
+    assert(!/font-size="1[0-6]"/.test(map) && !/size = 1[0-6]\b/.test(map), 'map labels');
+  });
+  await it('20: the long explanations are folded away, and the weather credit is not', () => {
+    const html = show(calm());
+    const foot = html.slice(html.indexOf('<footer>'));
+    const open = foot.replace(/<details[\s\S]*?<\/details>/g, '');
+    assert(/Weather data by Open-Meteo\.com<\/a> \(CC BY 4\.0\)/.test(open), 'credit hidden');
+    assert(!/best-match model/.test(open) && /best-match model/.test(foot), 'forecast notes');
+    assert(/How to read this chart/.test(html), 'chart notes');
+  });
+  await it('21: sessions are dated the way the rest of the app writes dates', () => {
+    const y = new Date().getFullYear();
+    state.log = [`${y}-01-05`, '2024-03-09'].map((date, i) =>
+      store.cleanLogEntry({ id: 'd' + i, date, ramp: 'burnett', rating: 2 })
+    );
+    const html = openLog();
+    assert(!/>\d{4}-\d\d-\d\d</.test(html), 'a date as a computer writes it');
+    assert(
+      />\w{3} 5 Jan</.test(html) && />Sat 9 Mar 2024</.test(html),
+      'day and month, and the year if not this one'
+    );
+    assert((html.match(/2 sessions/g) || []).length === 1, 'the count is given twice');
+    assert(!/<b>(\w+)\.<\/b> \1/.test(show(calm())), 'a closure names its fish twice');
+  });
+  await it('22: every session can be reached, not just the first forty', () => {
+    state.log = Array.from({ length: 95 }, (_, i) =>
+      store.cleanLogEntry({
+        id: 'm' + i,
+        date: history.addDays('2026-06-01', -i),
+        ramp: 'burnett',
+        rating: 2
+      })
+    );
+    const rows = () => (openLog().match(/class="entry"/g) || []).length;
+    assert(rows() === 40 && /Show 40 more/.test(nodes.app.innerHTML), 'first forty');
+    ui.ACTIONS.logMore();
+    assert(rows() === 80 && /Show 15 more/.test(nodes.app.innerHTML), 'next forty');
+    ui.ACTIONS.logMore();
+    assert(rows() === 95 && !/data-act="logMore"/.test(nodes.app.innerHTML), 'all');
+    Object.assign(state, { log: [], logShown: 40, tab: 'plan' });
   });
 });
 

@@ -207,7 +207,8 @@ export function sessions(day, zone, river = null) {
       how +=
         ' The moon is overhead or underfoot inside this window — if you only get one session, take this one.';
     const inWin = zone.hours.filter(h => h.t >= c.a && h.t < c.b);
-    const bar = inWin.length ? Math.max(...inWin.map(h => h.bar)) : 0;
+    // a river session never crosses the bar, so it carries no bar risk
+    const bar = !riverDay && inWin.length ? Math.max(...inWin.map(h => h.bar)) : 0;
     return {
       a: c.a,
       b: c.b,

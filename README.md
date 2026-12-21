@@ -64,6 +64,17 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
 - **A GO needs a launch window.** A ramp with no 2-hour window scores `capNoWindow` (74)
   at most and ranks below any ramp with one. Windows also end at an hour with no wind or
   gust figure (`gap`) and at a forecast thunderstorm (`windowRules()` in `model.js`).
+- **A day with no swell forecast is never a GO.** An hour missing inside a swell forecast
+  reads as 0 m (Ashley's choice), but a day the forecast doesn't reach at all, because the
+  service is down or the phone's saved copy has run out, is marked `noWaves` and capped at
+  `capNoWaves` (55).
+- **A no go launch score stays red.** Bite is part of the daily score, but
+  `heldByLaunch()` in `util.js` keeps the day at 41 or less when its best ramp is under 42.
+  `history.js` applies it to days stored before the rule.
+- **A window that has closed is over.** `mainWindow()` in `model.js` picks the window a
+  ramp's figures describe (the longest; today, one still to come), and the top card, the
+  panel, the site tags and the alerts all use it. `dayCall()` in `ui.js` turns today's
+  call to "Window closed" after the last one.
 - **Sampling is offshore.** Each ramp is sampled at 2, 10, 15 and 20 km along its run-out
   bearing; go / no-go uses the worst of the outer three. See `POINTS` in `config.js`.
 - **Mind the request budget.** Open-Meteo's free tier counts every location as a call
@@ -82,6 +93,9 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
 - **The service worker is a module** (`register('sw.js', { type: 'module' })`) so it can
   import `data.js` and `model.js` for background go-day checks. Anything it imports must
   not touch the DOM or localStorage.
+- **Weak signal opens the phone's copy.** `sw.js` waits 3 seconds for the app's files and
+  10 for a forecast, then uses what is saved. The forecast wait must stay under
+  `fetchTimeoutMs`, or the page gives up first and shows sample data.
 - **Soft adjustments never move the line.** Northerlies, wind against the tidal current
   and storm risk (`softPenalties()` in `model.js`) lower the ranking score by a few points;
   only `passes()` decides GO / NO GO. A forecast thunderstorm ends a launch window, but
@@ -105,7 +119,12 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
   about as many days as it started with, and shows red when the newest day is more than
   three days old.
 - **`rebuild()`** recomputes the model and repaints; **`render()`** only repaints, and
-  keeps open panels and keyboard focus where they were.
+  keeps open panels, keyboard focus and a half-typed field where they were.
+- **Back button:** the Forecast is the bottom of the pile (`move()`, `goHome()` and
+  `onBack()` in `ui.js`). A new tab or a screen that opens on top of another goes through
+  `move()`, so Back never leaves the app by surprise.
+- **The catch log exists only on the phone.** Change it through `storeLog()`, which leaves
+  it alone if the phone refuses the save. The form's draft is stored as it is filled in.
 - **Releasing:** bump `APP_VERSION` in `config.js`, `VERSION` in `sw.js` and `version` in
   `package.json` together (the tests check they match). The version bump is what makes
   phones replace cached images and fonts, which are served cache-first.
@@ -127,8 +146,10 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
   in a third column from 1180 px. The day's bar and closed-season cards sit in a row of
   their own (`.notes`) under the sites (Ocean) or the panel (Rivers), so a long day never
   stretches the sites column and spreads the score, countdown and panel apart. The cards
-  below pair up so neighbours end level (`.deck > .grid`; on the Ocean page from
-  1180 px, `.gstack` and `.gmain`).
+  below sit in rows whose neighbours end near enough level (`.deck > .grid`, by
+  `grid-template-areas`). Text is 12 px or more, and anything tapped on a phone is 48 px
+  tall (44 for the species chips and links). Chart limits are drawn as dotted lines with
+  their figures in the margins (`limitLines()`).
 - **Saved data is cleaned on load** (`cleanMark`, `cleanLogEntry` in `store.js`), so a
   damaged entry can't break a render.
 
@@ -137,7 +158,7 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
 Needs Node 18+ for the tests and tools only; the site itself needs nothing.
 
 ```
-npm test             # 260 tests, no dependencies, clock pinned to Queensland time
+npm test             # 292 tests, no dependencies, clock pinned to Queensland time
 npm run bundle       # dist/fishin-control.html — whole app in one file, for local preview
 npm run lint         # Prettier formatting check (npm run format to fix)
 ```
