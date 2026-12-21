@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.3.2
 
 - **Australian bass closed season added.** DPI's closed seasons page, updated on
   10 December 2026, lists Australian bass as closed in all Queensland tidal waters from
