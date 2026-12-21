@@ -3,7 +3,7 @@
  * Walkers Point. Pure: dates in, closures out.
  *
  * Source: DPI Queensland, "Closed seasons in tidal waters", last updated
- * 25 September 2026:
+ * 10 December 2026:
  *   https://www.dpi.qld.gov.au/business-priorities/fisheries/closures/tidal/seasons
  * When the department publishes new coral reef fin fish dates (listed here to
  * 2033), add them to CRFF_DATES. The app warns once the list runs out.
@@ -16,7 +16,7 @@
 
 export const CLOSURES_SOURCE =
   'https://www.dpi.qld.gov.au/business-priorities/fisheries/closures/tidal/seasons';
-export const CLOSURES_CHECKED = '2026-09-25';
+export const CLOSURES_CHECKED = '2026-12-10';
 
 /** Coral reef fin fish: two 5-day new-moon closures a year, inclusive. */
 const CRFF_DATES = {
@@ -108,6 +108,14 @@ export const CLOSURES = [
     detail: 'Black jewfish — east coast closed season, no take.',
     species: [],
     annual: ['11-01', '01-31'],
+    applies: () => true
+  },
+  {
+    id: 'bass',
+    title: 'Australian bass',
+    detail: 'Australian bass — closed season in all Queensland tidal waters, no take.',
+    species: [],
+    annual: ['06-01', '08-31'],
     applies: () => true
   },
   {
