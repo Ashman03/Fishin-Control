@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.3.2
+
+- **Australian bass closed season added.** DPI's closed seasons page, updated on
+  10 December 2026, lists Australian bass as closed in all Queensland tidal waters from
+  1 June to 31 August each year. The app now shows it with the other closed seasons, with
+  two weeks' notice. Every other date was compared with the page and is unchanged.
+
 ## 6.3.1
 
 - **Saved copies show amber in Data sources.** When a source can't be reached and the
