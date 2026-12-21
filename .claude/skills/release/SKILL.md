@@ -36,17 +36,31 @@ for that release. Asking for a build to test is not a go.
      with no sideways scroll, no console errors, and no large empty gaps between cards, including
      on days with extra cards such as closed-season notices
    - If scores, limits or fishing logic were not meant to change: the score proof below
-5. **Senior dev review** on any substantial release (below). Fix what it finds, each fix with a
-   test, before going on.
+5. **Reviews** on any substantial release (see "Which reviews to run"). Fix what they find, each
+   code fix with a test, before going on.
 6. **Files for Ashley**, in the project's shared folder:
    - `releases/fishin-control-vX.Y.Z.zip`: `git archive --format=zip HEAD` (leaves out `dist/`).
      Unzip it into an empty folder and run the tests there.
    - `releases/fishin-control-vX.Y.Z-preview.html`: copy of `dist/fishin-control.html`.
-   - `releases/fishin-control-X.Y.Z-review.md`: the review, if one was run.
+   - `releases/fishin-control-X.Y.Z-review.md`: the reviews, if any were run, in one file.
 7. **Ship, only on Ashley's go.** Open the PR (`next` -> `main`, or the tweak branch -> `main`), wait
    for CI to go green, then merge with a merge commit. Afterwards, check the Pages deploy run went
-   green and the live footer shows the new version.
+   green and the live version is the new one: read `APP_VERSION` from
+   `https://ashman03.github.io/Fishin-Control/config.js`.
 8. **Record it.** Update the live version line in project memory.
+
+## Which reviews to run
+
+Ashley's account skill `app-release-review` asks for four reviews before any app update. For
+Fishin' Control, this file decides when they run, and the packaging, file names and going live:
+
+- **Substantial release** (a new feature, a changed screen, or several fixes together): all four,
+  being design critique, accessibility, senior dev and graphic designer. Use `app-release-review`
+  for how to run the first two and the last, and "Senior dev review" below for the other.
+- **Minor tweak:** the checks in step 4 only, unless Ashley asks for a review.
+- **Skip its APK steps.** This is a website, with no APK. Put all the reviews in the one file
+  named in step 6, not `REVIEWS-<version>.md`.
+- Findings that clash with Ashley's design choices give way: see `.claude/skills/README.md`.
 
 ## Score proof
 
@@ -57,11 +71,11 @@ every day and ramp. Dump both to JSON and diff them: they must be byte-for-byte 
 
 ## Checking in a browser
 
-The cloud container can't reach Open-Meteo or github.io. Serve the repo with
-`python3 -m http.server`, and drive Chromium with Playwright using
+Serve the repo with `python3 -m http.server`, and drive Chromium with Playwright using
 `timezoneId: 'Australia/Brisbane'`, with routes that abort `open-meteo.com` so the app falls back
-to its sample data. For offline, let the service worker install, then call
-`context.setOffline(true)` and reload. For accessibility, `npm pack axe-core` and inject it with
+to its sample data and every run sees the same forecast. The cloud container can reach Open-Meteo
+and the live site if a check needs real data; mind the request budget. For offline, let the
+service worker install, then call `context.setOffline(true)` and reload. For accessibility, `npm pack axe-core` and inject it with
 `bypassCSP`.
 
 ## Senior dev review
@@ -82,5 +96,5 @@ When Ashley asks for "the senior dev review", or for a substantial release:
    behaviour shouldn't change, prove it with the score proof.
 4. Keep the constraints: top-level site files, no new build step, Android and Windows only, the
    Flight Deck look.
-5. Write it up as `releases/<name>-review.md`: a table of findings (most important first) with
+5. Write it up in the release's review file (step 6): a table of findings (most important first) with
    severity and what was done, anything left as is and why, and the checks run.
