@@ -1,5 +1,56 @@
 # Changelog
 
+## Unreleased
+
+From the full review of 22 December 2026. The numbers are the review's.
+
+**Go / no go**
+
+- **No false Go from an old saved swell forecast (1).** When the swell service was down, days
+  past the end of the phone's saved copy read as flat calm and could score 90. Those days
+  now say "No swell forecast for this day" and score 55 at most.
+- **A good bite can't lift a no go launch out of the red (6).** The daily score stops at 41
+  when the best ramp's launch score is under 42. Fifteen of the last 1,096 days change from
+  amber to red. No other score, limit or window has moved.
+- **Today stops saying Go once its window has closed (4).** It says "Window closed", or names
+  the ramp that still has one. The page updates itself at the time, and the new go day
+  banner and alerts skip a window that is over.
+- **The top card shows the launch window's figures (5),** not the whole day's, and names a
+  second window when there is one (16).
+- **Bar risk has its own light on the caution panel (9),** amber or red to match the bar card
+  everywhere it appears, and is no longer shown on river sessions.
+- **The wind, gust and swell lights agree with the figure under them.** Wind could read Go
+  above "10–14 kn" because two hours of the day were inside the limit; that is now a Hold.
+- **March tip corrected (8):** Spanish mackerel are closed from 1 to 21 March.
+
+**Weak signal**
+
+- The app opens from the phone's copy after 3 seconds instead of staying blank (3).
+- When a forecast service hangs, the saved forecast shows after 10 seconds instead of made-up
+  sample data (2), and the backup swell model gets a 5-second try, not 15 (14). Sample data
+  no longer runs a countdown.
+
+**Catch log**
+
+- A half-filled session is kept if you look at another day, refresh or close the app. Saving
+  confirms it, a save the phone refuses says so and keeps the form, and a deleted session
+  can be undone (7).
+- **Back up and Restore (7):** saves the log as a file, and adds back whatever is missing.
+- The date and ramp pickers open in the page, like the Flight log's (13).
+- Sessions are dated "Thu 17 Dec", the count shows once (21), and every session can be
+  reached, not just the newest 40 (22).
+
+**Everywhere**
+
+- The phone's Back button returns to the Forecast, or to the month a day was opened from,
+  before it leaves the app (12).
+- Charts give each limit in the margin beside its line, now with the gust limit (11).
+- Bigger touch areas (18), no text under 12 px on the page and larger chart and map labels
+  (19), the long explanations folded away (20), and buttons a screen reader or voice
+  control can name by what is written on them (15).
+- Wide screens: the cards sit in rows that end level, the river page's top card shows the
+  tide, feeding times and wind, and the site lists fill their column (10).
+
 ## 6.3.2
 
 - **Australian bass closed season added.** DPI's closed seasons page, updated on

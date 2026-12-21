@@ -29,6 +29,7 @@ import {
   pickVar,
   hasData,
   fromNewOrFull,
+  heldByLaunch,
   HOUR,
   DAY
 } from './util.js';
@@ -190,6 +191,16 @@ export function windows(hours, from, to) {
     .map(w => ({ ...w, avg: Math.round(mean(w.ss)), hrs: (w.b - w.a) / HOUR }));
 }
 
+/**
+ * The window a ramp's figures describe: its longest (the earliest of equals).
+ * Given a clock, one still to come or open now beats one that has closed.
+ * Null when the ramp has none.
+ */
+export function mainWindow(zone, now = null) {
+  const ahead = now ? zone.win.filter(w => w.b > now) : zone.win;
+  return (ahead.length ? ahead : zone.win).reduce((m, w) => (!m || w.b - w.a > m.b - m.a ? w : m), null);
+}
+
 /** High and low water from an hourly level series, refined by a parabolic fit. */
 export function extrema(series) {
   const out = [];
@@ -252,10 +263,13 @@ export function alignTo(times, block) {
  * A missing wind or gust figure reads as 0 for the charts and sums, but marks
  * the hour `gap`, and a gap hour never passes: an unknown gust is not a calm
  * one. A point the forecast left out entirely is all gaps, not a copy of
- * another point. (A missing swell figure reads as 0 m by the owner's choice.)
+ * another point. A missing swell figure reads as 0 m by the owner's choice, but
+ * an hour the wave forecast doesn't reach at all is marked `noSwell`: a copy
+ * saved three days ago says nothing about the last three days of the week, and
+ * those read as flat calm Go days.
  */
 export function pointSeries(raw) {
-  const { fc, mar } = raw;
+  const { fc, mar, noWaves = false } = raw;
   const times = fc[0].hourly.time;
   return POINTS.map((p, i) => {
     const F = (fc[i] && fc[i].hourly) || {};
@@ -315,7 +329,8 @@ export function pointSeries(raw) {
         sst: w.sst[m] ?? null,
         lvl: lvl[lAt[k]] ?? null,
         borrowed,
-        gap
+        gap,
+        noSwell: noWaves || m < 0
       };
     });
   });
@@ -376,7 +391,8 @@ export function zoneSeries(points, tideDir) {
         against: max(out.map(h => h.against)),
         rain: inn.rain,
         pres: inn.pres,
-        gap: out.some(h => h.gap) // wind or gust missing at a point that decides go / no-go
+        gap: out.some(h => h.gap), // wind or gust missing at a point that decides go / no-go
+        noSwell: out.some(h => h.noSwell) // past the end of the wave forecast
       };
     })
   );
@@ -565,12 +581,14 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
       // scattered passing hours can rank high, but without a window there is no launch
       const noWindow = !win.length && score > TUNING.capNoWindow;
       let capped = noWindow ? TUNING.capNoWindow : score;
-      if (noWaves) capped = Math.min(capped, TUNING.capNoWaves);
+      const noSwell = day.some(h => h.noSwell);
+      if (noSwell) capped = Math.min(capped, TUNING.capNoWaves);
       return {
         z,
         hours,
         win,
         score: capped,
+        noSwell, // no swell forecast for the day, or the saved copy stops before it
         noWindow, // scored high enough to read as a Go, but had no window
         goodHrs,
         barWin,
@@ -661,6 +679,11 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
 
     let overall = Math.round(clamp(0.74 * best.score + 0.26 * bite, 0, 100));
     const caps = [];
+    const held = heldByLaunch(overall, best.score);
+    if (held < overall) {
+      overall = held;
+      caps.push('the launch score is a no go');
+    }
     // The ensemble is the purpose-built measure of forecast uncertainty, so when
     // it is available and confident, a spread between the headline models does
     // not override it. Without a confident ensemble the spread still caps the day.
@@ -669,9 +692,10 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
       overall = Math.min(overall, T.capLowAgreement);
       caps.push('models disagree');
     }
-    if (noWaves) {
+    const noSwell = zs.some(z => z.noSwell);
+    if (noSwell) {
       overall = Math.min(overall, T.capNoWaves);
-      caps.push('no swell data');
+      caps.push(noWaves ? 'no swell data' : 'the saved swell forecast stops before this day');
     }
     if (best.prob != null && best.prob < T.lowProbability) {
       overall = Math.min(overall, T.capLowProbability);
@@ -701,7 +725,8 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
       rain,
       presTrend,
       agree,
-      noWaves,
+      noWaves: noSwell, // this day has no swell forecast behind it
+      swellStops: noSwell && !noWaves, // because the phone's saved copy doesn't reach it
       caps,
       prob: best.prob,
       ensembleMembers: ens ? ens.n : 0,

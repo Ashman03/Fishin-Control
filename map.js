@@ -116,7 +116,7 @@ export const textWidth = (text, size, spacing = 0) =>
   ) - (text ? spacing : 0);
 
 /** Small spaced capitals, like the app's section labels. */
-const caps = (x, y, text, fill, anchor = 'start', size = 13) =>
+const caps = (x, y, text, fill, anchor = 'start', size = 19) =>
   `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${anchor}" class="caps" fill="${fill}" font-size="${size}">${esc(text.toUpperCase())}</text>`;
 
 const TOWNS = [
@@ -125,7 +125,7 @@ const TOWNS = [
 ]
   .map(
     ([n, lat, lon]) => `<circle cx="${f1(mx(lon))}" cy="${f1(my(lat))}" r="2.4" fill="#95b8cd"/>
-    <text x="${f1(mx(lon) - 7)}" y="${f1(my(lat) + 4.5)}" text-anchor="end" fill="#95b8cd" font-size="12" font-weight="500">${n}</text>`
+    <text x="${f1(mx(lon) - 7)}" y="${f1(my(lat) + 4.5)}" text-anchor="end" fill="#95b8cd" font-size="19" font-weight="500">${n}</text>`
   )
   .join('');
 
@@ -135,10 +135,10 @@ const CX = MAPW - 48,
 const COMPASS = `<g opacity=".8">
     <circle cx="${CX}" cy="${CY}" r="17" fill="none" stroke="#7ad3f5" stroke-opacity=".35"/>
     <path d="M${CX} ${CY - 15}l5 15h-10z" fill="#7ad3f5"/><path d="M${CX} ${CY + 15}l5 -15h-10z" fill="#7ad3f5" opacity=".3"/>
-    ${caps(CX, CY - 23, 'N', '#7ad3f5', 'middle', 12)}
+    ${caps(CX, CY - 22, 'N', '#7ad3f5', 'middle')}
     <path d="M${f1(MAPW - 28 - 10 * PX_KM)} ${CY + 46}h${f1(10 * PX_KM)}" stroke="#7ad3f5" stroke-width="2"/>
     <path d="M${f1(MAPW - 28 - 10 * PX_KM)} ${CY + 41}v10M${MAPW - 28} ${CY + 41}v10" stroke="#7ad3f5" stroke-width="1.4"/>
-    ${caps(MAPW - 28 - 5 * PX_KM, CY + 66, '10 km', '#7ad3f5', 'middle', 12)}
+    ${caps(MAPW - 28 - 5 * PX_KM, CY + 66, '10 km', '#7ad3f5', 'middle')}
   </g>`;
 
 // HUD corner brackets, in keeping with the launch-control look
@@ -182,11 +182,11 @@ export function mapSVG(day, selId) {
   const ringLabels = [10, 20]
     .map(km => {
       const text = km + ' km',
-        w = textWidth(text.toUpperCase(), 12, 1.92);
-      const spot = [0.42, -0.34]
+        w = textWidth(text.toUpperCase(), 19, 1.9);
+      const spot = [0.5, -0.42]
         .map(s => [cx + km * PX_KM * Math.sqrt(1 - s * s) + 6, cy + km * PX_KM * s + 4])
         .find(([x, y]) => !touchesLand(x, y, w));
-      return spot ? caps(spot[0], spot[1], text, '#7ad3f5', 'start', 12) : '';
+      return spot ? caps(spot[0], spot[1], text, '#7ad3f5') : '';
     })
     .join('');
 
@@ -202,24 +202,24 @@ export function mapSVG(day, selId) {
         y = my(z.z.mlat),
         c = light(z.score, LINES.ocean),
         on = z.z.id === selId,
-        r = on ? 15 : 13,
+        r = on ? 18 : 16,
         name = z.z.name.split(' /')[0].split(' (')[0],
-        size = on ? 16 : 15,
+        size = on ? 21 : 20,
         w = textWidth(name, size) * (on ? 1.02 : 1) + 18,
         lx = x + r + 5;
       // a square score marker, and the name on a dark plate with a bar of the
       // ramp's colour down its left edge, like the launch sites list
       return `<g class="pin" data-act="zone" data-z="${z.z.id}" role="button" tabindex="0"
-      aria-label="${esc(z.z.name)}, score ${z.score}" style="cursor:pointer">
+      aria-label="${esc(name)} ${z.score} out of 100" style="cursor:pointer">
       <rect x="${f1(x - 28)}" y="${f1(y - 28)}" width="${f1(lx + w - x + 28)}" height="56" fill="transparent"/>
       <rect x="${f1(x - r - 9)}" y="${f1(y - r - 9)}" width="${(r + 9) * 2}" height="${(r + 9) * 2}" fill="${c}" opacity="${on ? 0.22 : 0.1}"/>
-      <rect x="${f1(lx)}" y="${f1(y - 12)}" width="${f1(w)}" height="24" fill="#061420" fill-opacity=".9"/>
-      <text x="${f1(lx + 9)}" y="${f1(y + 5.2)}" font-size="${size}" font-weight="${on ? 600 : 500}"
+      <rect x="${f1(lx)}" y="${f1(y - 15)}" width="${f1(w)}" height="30" fill="#061420" fill-opacity=".9"/>
+      <text x="${f1(lx + 9)}" y="${f1(y + 7)}" font-size="${size}" font-weight="${on ? 600 : 500}"
         fill="${on ? '#e9f4fb' : '#bde9fb'}">${esc(name)}</text>
-      <rect x="${f1(lx)}" y="${f1(y - 12)}" width="3" height="24" fill="${c}"/>
+      <rect x="${f1(lx)}" y="${f1(y - 15)}" width="3" height="30" fill="${c}"/>
       <rect x="${f1(x - r)}" y="${f1(y - r)}" width="${r * 2}" height="${r * 2}" fill="${c}"
         stroke="${on ? '#e9f4fb' : '#04121c'}" stroke-width="${on ? 2.4 : 1.8}"/>
-      <text x="${f1(x)}" y="${f1(y + 5)}" class="score" text-anchor="middle" font-size="${on ? 15 : 14}" font-weight="700"
+      <text x="${f1(x)}" y="${f1(y + 6.5)}" class="score" text-anchor="middle" font-size="${on ? 20 : 19}" font-weight="700"
         fill="#04121c">${z.score}</text>
     </g>`;
     })

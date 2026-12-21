@@ -2,16 +2,18 @@
  *
  * App files (HTML, JS, CSS) are network-first, so a deploy shows up the next
  * time the app opens with signal, and the cached copy is the fallback with
- * none. Images and fonts are cache-first; they never change without a version
- * bump, which replaces the whole app cache.
+ * none, or when the signal is too weak to answer within APP_WAIT_MS. Images and
+ * fonts are cache-first; they never change without a version bump, which
+ * replaces the whole app cache.
  *
  * Forecast responses, and the Flight log's history files (on GitHub), are
- * network-first and never served from cache while the service answers properly. Each good response is stored with the time it was
- * saved; when the network fails, or the service refuses (busy, rate-limited,
- * down), the stored copy is returned marked x-fc-cached: 1 with the reason,
- * and the app shows a "Saved forecast — not live" warning instead of
- * presenting it as current. That store is not versioned, so an app update
- * does not throw away the last good forecast.
+ * network-first and never served from cache while the service answers
+ * properly. Each good response is stored with the time it was saved; when the
+ * network fails, the service refuses (busy, rate-limited, down) or it has not
+ * answered within FORECAST_WAIT_MS, the stored copy is returned marked
+ * x-fc-cached: 1 with the reason, and the app shows a "Saved forecast — not
+ * live" warning instead of presenting it as current. That store is not
+ * versioned, so an app update does not throw away the last good forecast.
  *
  * Go-day alerts: on a periodic background sync the worker runs the same
  * forecast model the page uses, with the user's limits (shared via Cache
@@ -38,6 +40,12 @@ import {
 const VERSION = 'v6.3.2';
 const SHELL = 'fishin-shell-' + VERSION;
 const DATA = 'fishin-data';
+
+/* How long to wait on a weak signal before opening the phone's copy. The
+   forecast wait must stay under fetchTimeoutMs (config.js): the page gives up
+   then, and used to fall back to sample data with a good copy on the phone. */
+const APP_WAIT_MS = 3000;
+const FORECAST_WAIT_MS = 10000;
 
 /* The large install icons (512 and maskable) are left out: only the browser's
    installer reads them, straight from the site. */
@@ -130,23 +138,50 @@ async function savedCopy(request, reason) {
   return new Response(await hit.blob(), { status: 200, statusText: 'OK', headers });
 }
 
+/**
+ * Fetch the whole reply, body included, so one that stalls half way counts as
+ * slow rather than as an answer.
+ */
+async function fetchWhole(request, preload, extra = {}) {
+  const res = (await preload) || (await fetch(request));
+  if (!res.status) return res; // a redirect, which the browser follows itself
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+  const body = await res.blob();
+  const { status, statusText } = res;
+  // some statuses (204, 304) may not carry a body
+  return new Response(body.size ? body : null, { status, statusText, headers });
+}
+
+/** The reply as { res } or { err }, or null when it takes longer than `ms`. */
+const within = (reply, ms) =>
+  Promise.race([
+    reply.then(
+      res => ({ res }),
+      err => ({ err })
+    ),
+    new Promise(done => setTimeout(done, ms, null))
+  ]);
+
 async function forecast(e) {
-  let res;
-  try {
-    res = await fetch(e.request);
-  } catch (err) {
+  const live = fetchWhole(e.request, null, { 'x-fc-saved-at': String(Date.now()) });
+  let got = await within(live, FORECAST_WAIT_MS);
+  if (!got) {
+    const saved = await savedCopy(e.request, 'service slow to answer');
+    if (saved) {
+      live.catch(() => {}); // given up on
+      return saved;
+    }
+    got = await within(live, 60e3); // nothing saved: the page decides when to stop waiting
+  }
+  const { res, err } = got || { err: new TypeError('timed out') };
+  if (err) {
     const saved = await savedCopy(e.request, 'no connection');
     if (saved) return saved;
     throw err;
   }
   if (res.ok) {
-    const headers = new Headers(res.headers);
-    headers.set('x-fc-saved-at', String(Date.now()));
-    const copy = new Response(await res.clone().blob(), {
-      status: res.status,
-      statusText: res.statusText,
-      headers
-    });
+    const copy = res.clone();
     e.waitUntil(caches.open(DATA).then(c => c.put(e.request, copy)));
     return res;
   }
@@ -155,21 +190,38 @@ async function forecast(e) {
   return (await savedCopy(e.request, reason)) || res;
 }
 
+/* Pages opened from the phone's copy: their scripts come from it too, so a
+   weak signal can't pair an old page with new code. */
+const savedPages = new Set();
+
 async function networkFirst(e) {
-  try {
-    const res = (await e.preloadResponse) || (await fetch(e.request));
-    if (res.ok) {
-      const copy = res.clone();
+  const nav = e.request.mode === 'navigate';
+  const saved = async () =>
+    (await caches.match(e.request, { ignoreSearch: nav })) ||
+    (nav ? await caches.match('./index.html') : undefined);
+  if (!nav && savedPages.has(e.clientId)) {
+    const hit = await saved();
+    if (hit) return hit;
+  }
+  const live = fetchWhole(e.request, e.preloadResponse);
+  const got = await within(live, APP_WAIT_MS);
+  if (got && got.res) {
+    if (got.res.ok) {
+      const copy = got.res.clone();
       e.waitUntil(caches.open(SHELL).then(c => c.put(e.request, copy)));
     }
-    return res;
-  } catch (err) {
-    const nav = e.request.mode === 'navigate';
-    return (
-      (await caches.match(e.request, { ignoreSearch: nav })) ||
-      (nav ? await caches.match('./index.html') : Response.error())
-    );
+    return got.res;
   }
+  // No signal, or too weak: open what the phone has. A late reply is not
+  // stored, as one new file among old ones could break the app; a new release
+  // arrives whole, when the browser installs its service worker.
+  const hit = await saved();
+  if (hit) {
+    live.catch(() => {});
+    if (nav && e.resultingClientId) savedPages.add(e.resultingClientId);
+    return hit;
+  }
+  return live.catch(() => Response.error());
 }
 
 async function cacheFirst(e) {

@@ -69,16 +69,16 @@ export const CLOSURES = [
   {
     id: 'crff',
     title: 'Coral reef fin fish',
-    detail: 'Coral trout, red emperor, cods, tropical snappers and other coral reef fin fish — no take.',
+    detail: 'Coral trout, red emperor, cods, tropical snappers and the rest: no take.',
     species: ['Coral trout', 'Red emperor'],
     dated: y => CRFF_DATES[y] || [],
     applies: z => z.mlat > CRFF_SOUTH_LIMIT,
-    where: 'north of 24°50′S — Baffle Creek, the Kolan and Burnett Heads, not Elliott Heads or Walkers Point'
+    where: 'north of 24°50′S: Baffle Creek, the Kolan and Burnett Heads, not Elliott Heads or Walkers Point'
   },
   {
     id: 'snapper',
     title: 'Snapper and pearl perch',
-    detail: 'Snapper and pearl perch — no take on the east coast.',
+    detail: 'No take on the east coast.',
     species: ['Snapper'],
     annual: ['07-15', '08-15'],
     applies: () => true
@@ -86,7 +86,7 @@ export const CLOSURES = [
   {
     id: 'spanish',
     title: 'Spanish mackerel',
-    detail: 'Spanish mackerel — southern closed season, no take.',
+    detail: 'Southern closed season, no take.',
     species: ['Spanish mackerel'],
     annual: [
       ['02-01', '02-21'],
@@ -97,7 +97,7 @@ export const CLOSURES = [
   {
     id: 'barra',
     title: 'Barramundi',
-    detail: 'Barramundi — east coast closed season, no take. Do not target for catch and release either.',
+    detail: 'East coast closed season, no take. Do not target for catch and release either.',
     species: ['Barramundi'],
     annual: ['11-01', '01-31'],
     applies: () => true
@@ -105,7 +105,7 @@ export const CLOSURES = [
   {
     id: 'jewfish',
     title: 'Black jewfish',
-    detail: 'Black jewfish — east coast closed season, no take.',
+    detail: 'East coast closed season, no take.',
     species: [],
     annual: ['11-01', '01-31'],
     applies: () => true
@@ -113,7 +113,7 @@ export const CLOSURES = [
   {
     id: 'bass',
     title: 'Australian bass',
-    detail: 'Australian bass — closed season in all Queensland tidal waters, no take.',
+    detail: 'Closed season in all Queensland tidal waters, no take.',
     species: [],
     annual: ['06-01', '08-31'],
     applies: () => true
@@ -121,7 +121,7 @@ export const CLOSURES = [
   {
     id: 'spanner',
     title: 'Spanner crab',
-    detail: 'Spanner crab — closed in managed area A, which covers this coast.',
+    detail: 'Closed in managed area A, which covers this coast.',
     species: [],
     annual: ['11-01', '12-15'],
     applies: () => true

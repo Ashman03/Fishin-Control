@@ -12,6 +12,7 @@
  * Shared state lives in Cache Storage (readable by both page and worker,
  * unlike localStorage), in a cache whose name never changes between versions.
  */
+import { mainWindow } from './model.js';
 import { hhmm, LINES } from './util.js';
 
 export const GO_SCORE = LINES.ocean[0]; // alert on the same days the app calls Go (75 or more)
@@ -22,20 +23,22 @@ export const STATE_CACHE = 'fishin-state';
 /**
  * Days scoring GO_SCORE or more, with what an alert needs to say about them.
  * The model never scores a day without a launch window that high; the window
- * check here makes sure an alert can never go out without times.
+ * check here makes sure an alert can never go out without times, or for a
+ * window that has already closed.
  */
-export function goDays(days) {
+export function goDays(days, now = new Date()) {
   return days
-    .filter(d => !d.past && d.overall >= GO_SCORE && d.zones[0].win.length > 0)
+    .filter(d => !d.past && d.overall >= GO_SCORE && d.zones[0].win.some(w => w.b > now))
     .map(d => {
       const z = d.zones[0];
-      const w = z.win[0];
+      const w = mainWindow(z, now);
       return {
         ds: d.ds,
         score: d.overall,
         ramp: z.z.name,
-        from: w ? hhmm(w.a) : null,
-        to: w ? hhmm(w.b) : null
+        from: hhmm(w.a),
+        to: hhmm(w.b),
+        until: +w.b // the banner drops the day once its window closes
       };
     });
 }

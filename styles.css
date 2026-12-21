@@ -182,7 +182,7 @@ header.top {
 }
 .mark span {
   display: none;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--mute);
   margin-top: 2px;
@@ -192,7 +192,7 @@ header.top {
   align-items: center;
   gap: 6px;
   min-height: 13px;
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--mute);
   white-space: nowrap;
@@ -224,9 +224,9 @@ header.top {
   background: var(--sky);
 }
 .iconbtn {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
   border: 1px solid var(--line2);
   color: var(--sky);
   display: grid;
@@ -268,12 +268,6 @@ header.top {
 section {
   min-width: 0;
 }
-/* the ocean page's card groups only become boxes on a wide screen (see 1180 px) */
-.gstack,
-.gmain {
-  display: contents;
-}
-
 /* section heading: spaced capitals in light blue, a quieter note on the right */
 h2.sect {
   display: flex;
@@ -281,7 +275,7 @@ h2.sect {
   align-items: baseline;
   gap: 12px;
   margin: 0 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   line-height: 1.3;
@@ -312,7 +306,7 @@ h2.sect span {
   padding: 0;
 }
 .panel h3 {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   color: var(--sky);
@@ -360,11 +354,11 @@ ul.tight li {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 42px;
+  min-height: 48px;
   padding: 0 14px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   border: 1px solid var(--sky);
   color: var(--sky);
 }
@@ -376,7 +370,7 @@ ul.tight li {
   border-color: var(--sky2);
 }
 .ghost {
-  min-height: 36px;
+  min-height: 48px;
   padding: 0 12px;
   font-weight: 500;
   letter-spacing: 0.14em;
@@ -411,7 +405,7 @@ ul.tight li {
   min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--line2);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   color: var(--sky);
 }
@@ -443,7 +437,7 @@ ul.tight li {
   justify-content: center;
   gap: 5px;
   border-top: 2px solid transparent;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--mute);
 }
@@ -462,7 +456,7 @@ ul.tight li {
   border: 1px solid var(--line2);
 }
 .switch button {
-  min-height: 42px;
+  min-height: 48px;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.16em;
@@ -510,7 +504,7 @@ ul.tight li {
   gap: 5px;
 }
 .alert h3 {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   color: var(--a);
@@ -547,7 +541,7 @@ ul.tight li {
   align-items: baseline;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--mute);
 }
@@ -588,7 +582,7 @@ ul.tight li {
 }
 .tm-unit i {
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--mute);
@@ -622,7 +616,7 @@ ul.tight li {
   font-weight: 400;
 }
 .dscore .cap {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   color: var(--mute);
 }
@@ -633,7 +627,7 @@ ul.tight li {
   align-items: center;
   gap: 1px;
   font-family: var(--disp);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--mute);
@@ -654,7 +648,7 @@ ul.tight li {
   display: flex;
   flex-wrap: wrap;
   column-gap: 10px;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--mute);
 }
@@ -668,7 +662,7 @@ ul.tight li {
 .call .pre {
   margin-bottom: -5px;
   font-family: var(--disp);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -691,7 +685,7 @@ ul.tight li {
 }
 .readout dt {
   font-family: var(--disp);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--mute);
@@ -703,8 +697,9 @@ ul.tight li {
   line-height: 1.25;
   color: var(--paper);
 }
-.readout dd.g {
-  color: var(--go);
+.readout .also {
+  display: inline-block;
+  color: var(--mute);
 }
 .readout dd.a {
   color: var(--mid);
@@ -764,7 +759,7 @@ ul.tight li {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   color: var(--sky2);
 }
@@ -779,7 +774,7 @@ ul.tight li {
 .adv-s {
   grid-row: 1;
   grid-column: 2;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   white-space: nowrap;
@@ -915,6 +910,10 @@ ul.tight li {
   .adv.tiles .adv-row:last-child:nth-child(4n + 3) {
     grid-column: span 2;
   }
+  /* the ocean panel's nine stations: three rows of three */
+  .adv.tiles.nine {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* ── 7-day forecast: one bar per day, dashed lines at its green and amber lines ── */
@@ -984,7 +983,7 @@ ul.tight li {
 }
 .dow {
   margin-top: 4px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--mute);
 }
@@ -1004,7 +1003,7 @@ ul.tight li {
   margin-top: 2px;
 }
 .odds {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--mute);
 }
 .odds.runoff {
@@ -1041,7 +1040,7 @@ ul.tight li {
   flex-wrap: wrap;
   gap: 8px 12px;
   margin-top: 8px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--mute);
 }
@@ -1144,7 +1143,7 @@ ul.tight li {
   padding: 2px 5px;
   border: 1px solid rgba(122, 211, 245, 0.35);
   font-family: var(--disp);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.03em;
   color: var(--sky2);
 }
@@ -1170,7 +1169,20 @@ ul.tight li {
 /* ── Conditions, tide and moon ──────────────────────────────────────── */
 
 .chartwrap {
+  container-type: inline-size;
   padding: 12px 10px;
+}
+/* the charts scale with their panel; their figures are sized for a phone, so
+   they are drawn smaller on a wide one to come out about the same */
+@container (min-width: 440px) {
+  .chartwrap svg text {
+    font-size: 10px;
+  }
+}
+@container (min-width: 560px) {
+  .chartwrap svg text {
+    font-size: 8px;
+  }
 }
 .chartwrap > .sub {
   margin-top: 8px;
@@ -1193,8 +1205,8 @@ ul.tight li {
   min-width: 0;
 }
 .kv .k {
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   color: var(--mute);
 }
 .kv .v {
@@ -1235,7 +1247,7 @@ ul.tight li {
 .when i {
   font-style: normal;
   font-family: var(--disp);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   color: var(--mute);
 }
@@ -1252,8 +1264,11 @@ ul.tight li {
   color: var(--mute);
 }
 .risk {
-  color: var(--no);
+  color: var(--mid);
   font-size: 12px;
+}
+.risk.no {
+  color: var(--no);
 }
 .bars {
   display: flex;
@@ -1319,7 +1334,7 @@ ul.tight li {
 .fc .n {
   padding: 6px 8px;
   font-family: var(--disp);
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   line-height: 1.3;
 }
@@ -1331,7 +1346,7 @@ ul.tight li {
   display: inline-block;
   margin-left: 5px;
   padding: 0 5px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1347,7 +1362,7 @@ ul.tight li {
 }
 .dl dt {
   padding-top: 2px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   color: var(--mute);
 }
@@ -1363,9 +1378,9 @@ ul.tight li {
   gap: 10px;
 }
 .checks .links a {
-  min-height: 40px;
+  min-height: 48px;
   padding: 0 9px;
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 .checks details .links {
@@ -1382,7 +1397,7 @@ summary {
   min-height: 44px;
   cursor: pointer;
   list-style: none;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
 }
 summary::-webkit-details-marker {
@@ -1438,14 +1453,14 @@ details > .sub {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--mute);
 }
 input,
 select {
   width: 100%;
-  min-height: 42px;
+  min-height: 48px;
   padding: 0 10px;
   border: 1px solid var(--line2);
   border-radius: 0;
@@ -1488,11 +1503,17 @@ footer {
 .form .wide {
   grid-column: 1 / -1;
 }
+/* a phone's half is too narrow for "Walkers Point / Woodgate" */
+@media (max-width: 559px) {
+  .form > div {
+    grid-column: 1 / -1;
+  }
+}
 .form label,
 .lab {
   display: block;
   margin-bottom: 4px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   color: var(--mute);
 }
@@ -1536,8 +1557,8 @@ footer {
   gap: 5px;
 }
 .chips button {
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 0 12px;
   border: 1px solid rgba(122, 211, 245, 0.25);
   font-size: 13px;
   color: var(--mute);
@@ -1553,11 +1574,11 @@ footer {
   border: 1px solid var(--line2);
 }
 .rate button {
-  min-height: 42px;
+  min-height: 48px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   color: var(--mute);
 }
 .rate button.on {
@@ -1609,7 +1630,7 @@ footer {
 }
 .entry .r {
   font-family: var(--disp);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1631,16 +1652,78 @@ footer {
 }
 .del {
   align-self: flex-start;
-  min-height: 30px;
-  padding: 0 8px;
+  min-height: 48px;
+  padding: 0 12px;
   border: 1px solid rgba(122, 211, 245, 0.2);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--mute);
 }
 .del:hover {
   border-color: rgba(255, 99, 99, 0.5);
   color: #ff8a8a;
+}
+
+/* a deleted session's place in the list, until something else is done */
+.entry.gone {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border-left-color: var(--line2);
+  font-size: 13.5px;
+  color: var(--mute);
+}
+/* what the last save, backup or restore came to */
+.said {
+  margin: 8px 0;
+  font-size: 13.5px;
+  color: var(--go);
+}
+.said.bad {
+  color: var(--no);
+}
+.more {
+  margin-top: 10px;
+}
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* the date picker: the Flight log's calendar, opening in the form */
+.cal-pick {
+  gap: 8px;
+  padding: 8px;
+}
+.cal-m {
+  flex: 1;
+  font-family: var(--disp);
+  text-align: center;
+}
+.cal-pick .ghost,
+.cal-pick .cal-c {
+  padding: 0;
+  text-align: center;
+}
+.cal-pick .cal-c {
+  justify-content: center;
+  background: rgba(122, 211, 245, 0.08);
+  border: 1px solid transparent;
+}
+.cal-pick .cal-c.blank {
+  background: none;
+}
+.cal-pick .cal-c.on {
+  background: var(--sky);
+  color: var(--ink);
+}
+.cal-pick .cal-c:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 /* ── Flight log: the last three years ──────────────────────────────── */
@@ -1676,8 +1759,8 @@ footer {
   text-align: center;
 }
 .hnav .ghost {
-  width: 44px;
-  min-height: 40px;
+  width: 48px;
+  min-height: 48px;
   padding: 0;
   font-size: 22px;
   line-height: 1;
@@ -1695,7 +1778,7 @@ footer {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 12px;
   border: 1px solid var(--line2);
   background: var(--ink);
@@ -1704,8 +1787,8 @@ footer {
 }
 .hpick-k {
   font-family: var(--disp);
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  font-size: 12px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--mute);
 }
@@ -1745,7 +1828,7 @@ footer {
   background: var(--ink);
 }
 .hpick-list button {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 12px 0 54px;
   border-top: 1px solid var(--line);
   font-family: var(--disp);
@@ -1757,6 +1840,7 @@ footer {
   background: rgba(122, 211, 245, 0.08);
 }
 .hlink {
+  min-height: 48px;
   padding: 0;
   font-family: var(--disp);
   font-size: 13px;
@@ -1793,7 +1877,7 @@ footer {
 .hsum-avg span {
   margin-top: 4px;
   font-family: var(--disp);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mute);
@@ -1853,7 +1937,7 @@ footer {
 .cal-h {
   padding-bottom: 2px;
   font-family: var(--disp);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-align: center;
   color: var(--mute);
@@ -1863,10 +1947,10 @@ footer {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   min-width: 0;
   height: 48px;
-  padding: 0;
+  padding: 0 0 4px;
   background: rgba(122, 211, 245, 0.15);
   background: color-mix(in srgb, var(--c) 20%, transparent);
   border-top: 2px solid var(--c);
@@ -1897,7 +1981,7 @@ footer {
   top: 2px;
   left: 4px;
   font-family: var(--disp);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--mute);
 }
 .cal-c b + .logged,
@@ -1933,7 +2017,7 @@ footer {
   opacity: 0.4;
 }
 .ytile .caps {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   color: var(--mute);
 }
@@ -1945,7 +2029,7 @@ footer {
   color: var(--c);
 }
 .yk {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--mute);
 }
 .ybars {
@@ -1970,7 +2054,7 @@ footer {
 }
 .yn {
   font-family: var(--disp);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--sky2);
 }
 .ystack {
@@ -2102,11 +2186,11 @@ footer {
     position: absolute;
     top: 5px;
     right: 0;
-    width: 300px;
+    width: 360px;
   }
   .switch button {
     min-height: 36px;
-    font-size: 11px;
+    letter-spacing: 0.1em;
   }
   .view,
   .pages {
@@ -2204,6 +2288,13 @@ footer {
   }
   .deck > .col-c > section:first-child > .panel {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  /* any height to spare is shared among the ramps, not left at the foot */
+  .deck > .col-c .zone {
+    flex: 1 0 auto;
+    align-items: center;
   }
   .deck.ocean > .col-a {
     grid-area: a;
@@ -2226,10 +2317,10 @@ footer {
   .deck.ocean > footer {
     grid-area: f;
   }
-  /* The cards under the panel, paired so neighbours end level and nothing
-     leaves a hole. Ocean: conditions beside tide, the flight plan beside
-     what's biting, then the pre-launch checks full width. Rivers: tide beside
-     the flight plan, then what's biting full width, its fish in a row. */
+  /* The cards under the panel, in rows whose cards end near enough level, so
+     none leaves a hole. Ocean: conditions beside tide, then the rest full
+     width (three cards a row from 1180 px). Rivers: tide beside the flight
+     plan, then what's biting full width, its fish in a row. */
   .deck > .grid {
     flex: 1 1 100%;
     order: 5;
@@ -2246,7 +2337,16 @@ footer {
     flex: 1;
   }
   .deck.ocean > .grid {
-    grid-template-areas: 'cond tide' 'plan biting' 'checks checks';
+    grid-template-areas: 'cond tide' 'plan plan' 'biting biting' 'checks checks';
+  }
+  /* full width, the flight plan's sessions sit side by side */
+  .deck.ocean .plan .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    align-content: start;
+  }
+  .deck.ocean .plan .lead {
+    grid-column: 1 / -1;
   }
   .deck.river > .grid {
     grid-template-areas: 'tide plan' 'biting biting';
@@ -2342,7 +2442,7 @@ footer {
   display: flex;
   justify-content: space-between;
   font-family: var(--disp);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--mute);
@@ -2404,7 +2504,7 @@ footer {
 .splash-tag {
   margin-top: 6px;
   font-family: var(--disp);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--mute);
@@ -2423,7 +2523,7 @@ footer {
 .sc-head {
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--mute);
@@ -2476,7 +2576,7 @@ footer {
   justify-content: space-between;
   margin-bottom: 8px;
   font-family: var(--disp);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--sky2);
@@ -2502,7 +2602,7 @@ footer {
   margin-top: auto;
   padding-top: 18px;
   font-family: var(--disp);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--mute);
@@ -2532,7 +2632,7 @@ footer {
 }
 @media (min-width: 1180px) {
   .deck.ocean {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.7fr) minmax(0, 1fr);
     grid-template-areas: 'a b c' 't t c' 'p p c' 'n n n' 'g g g' 'f f f';
     /* the sites column runs beside the score, countdown and panel; when its
        brief runs long the extra lands under the panel, not between them */
@@ -2553,30 +2653,32 @@ footer {
     flex: 1;
     align-content: center;
   }
-  /* Three columns: conditions over tide down the left; the flight plan and
-     the pre-launch checks side by side, with what's biting under both, its
-     fish in one row. The two stacks end within a card's breadth. */
-  .deck.ocean > .grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    grid-template-areas: none;
+  .deck.ocean .adv.tiles .adv-row {
+    min-height: 72px;
   }
-  .deck.ocean .gstack {
+  .deck.ocean .day {
+    --bh: 1px;
+  }
+  /* conditions, tide and the flight plan; then what's biting beside the checks */
+  .deck.ocean > .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: 'cond tide plan' 'biting biting checks';
+  }
+  /* the fish cards take up any height the checks beside them leave */
+  .deck.ocean .biting > .panel {
     display: flex;
     flex-direction: column;
-    gap: 18px;
-  }
-  .deck.ocean .gstack > .tide {
-    flex: 1;
-  }
-  .deck.ocean .gmain {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto 1fr;
-    grid-template-areas: 'plan checks' 'biting biting';
-    gap: 18px;
   }
   .deck.ocean .biting .fish {
+    flex: 1;
     grid-template-columns: repeat(var(--fish-cols, 6), minmax(0, 1fr));
+  }
+  .deck.ocean .biting .fc {
+    display: flex;
+    flex-direction: column;
+  }
+  .deck.ocean .biting .sp {
+    margin: auto 0;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
