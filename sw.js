@@ -35,7 +35,7 @@ import {
   STATE_CACHE
 } from './alerts.js';
 
-const VERSION = 'v6.3.1';
+const VERSION = 'v6.3.2';
 const SHELL = 'fishin-shell-' + VERSION;
 const DATA = 'fishin-data';
 
