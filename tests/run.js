@@ -3628,6 +3628,11 @@ await describe('full review, December 2026', async () => {
     const row = [48, 60, 85, 0, 50, 200, 0, 250, 90, 5, 40, ...ZONES.flatMap(() => [30, 0, 14, 20, 90])];
     const sum = { v: 1, first: '2026-10-01', days: [row] };
     assert(history.readSummary(sum).days[0].overall === 30, 'a stored day keeps the old mix');
+    // once scored again the stored figure stands: a cap may have held the day down
+    row[0] = 25;
+    const again = from => history.readSummary({ ...sum, rule: history.SCORE_RULE, ruleFrom: from }).days[0];
+    assert(again('2026-10-01').overall === 25, 'a held day was lifted');
+    assert(again('2026-10-02').overall === 30, 'a day before the rescored ones was trusted');
   });
   await it('a ramp with no hour inside the limits scores by how far over it is, never above 25', () => {
     const score = o => {

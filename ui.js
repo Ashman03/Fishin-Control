@@ -1724,7 +1724,12 @@ function histDay(d, rampId) {
     score,
     rampId ? 'Launch score' : 'Daily score',
     LINES.ocean,
-    rampId ? [] : [['Bite', d.bite, LINES.bite]]
+    rampId
+      ? []
+      : [
+          ...(d.overall !== best.score ? [['Launch', best.score, LINES.ocean]] : []),
+          ['Bite', d.bite, LINES.bite]
+        ]
   )}
       ${call(
         ['Looking back', esc(shortDate(d.d0)) + ' ' + d.ds.slice(0, 4)],
