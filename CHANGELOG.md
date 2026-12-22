@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.4.0
 
 From the full review of 22 December 2026. The numbers are the review's.
 
