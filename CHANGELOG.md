@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.5.0
 
 - **Rivers and creeks are scored harder (17).** About 20 days a month read as a "Good river
   day"; now it is about four.
