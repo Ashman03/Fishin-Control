@@ -11,7 +11,7 @@
  * moving a sample point changes the forecast as surely as changing a weight.
  */
 
-export const APP_VERSION = '6.4.0';
+export const APP_VERSION = '6.5.0';
 export const TZ = 'Australia/Brisbane';
 
 /** The user's go / no-go limits. Swell is swell height, as BOM reports it. */
@@ -87,8 +87,10 @@ export const TUNING = Object.freeze({
   biteWet: -4,
   logNudgeMax: 6,
 
-  // river score (rivers and creeks run on tide and moon, not swell)
-  riverBase: 50,
+  // river score (rivers and creeks run on tide and moon, then wind; not swell).
+  // Nearly every day has two tide turns and the moon overhead or underfoot in
+  // fishing hours, worth 15 points, so the base sits that much below 50.
+  riverBase: 35,
   riverSprings: 12, // range above 2.4 m
   riverMidTide: 6, // range 1.6–2.4 m
   riverNeaps: -4, // range under 1.4 m
@@ -102,8 +104,14 @@ export const TUNING = Object.freeze({
   riverShower: 4,
   riverRunoffMm: 25, // rain over the last three days that dirties the water
   riverRunoff: -15,
-  riverWindStrong: 20, // knots sustained, close in: only then does wind matter
+  riverWindStrong: 20, // knots sustained, close in
   riverWindPenalty: -10,
+  // Strongest gust 2 km out, knots. Ashley chose the steps as 25 and 35 kn
+  // offshore; these are passed on the same number of days, December 2023 to 2026.
+  riverGustFresh: 21,
+  riverGustFreshPenalty: -10,
+  riverGustStrong: 30,
+  riverGustStrongPenalty: -20,
 
   // bar risk: tide run in metres per hour
   barRunning: 0.1,

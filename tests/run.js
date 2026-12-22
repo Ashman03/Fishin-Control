@@ -1038,13 +1038,30 @@ await describe('model', async () => {
       'no storm in sample data'
     );
   });
-  await it('river days score on tide and moon; wind only counts when strong', () => {
-    const base = { range: 2.6, turns: 2, nf: 0.02, major: true, presTrend: 0, rain: 0, rain72: 0, windIn: 8 };
-    const a = model.riverScore(base),
-      b = model.riverScore({ ...base, windIn: 15 }),
-      c = model.riverScore({ ...base, windIn: 22 });
-    assert(a.score === b.score, 'moderate wind should not matter');
-    assert(c.score < a.score && c.windStrong, 'strong wind should');
+  await it('river days score on tide and moon, then the gusts close in, in two steps (17)', () => {
+    const base = {
+      range: 2.6,
+      turns: 2,
+      nf: 0.02,
+      major: true,
+      presTrend: 0,
+      rain: 0,
+      rain72: 0,
+      windIn: 8,
+      gustIn: 14
+    };
+    const at = o => model.riverScore({ ...base, ...o });
+    const a = at({});
+    assert(a.score === 72 && !a.windFresh && !a.windStrong, 'springs on a new moon, calm: ' + a.score);
+    assert(at({ windIn: 15, gustIn: 20.9 }).score === 72, 'a breeze should not matter');
+    const fresh = at({ gustIn: 21 });
+    assert(fresh.score === 62 && fresh.windFresh && !fresh.windStrong, 'gusts of 21: ' + fresh.score);
+    assert(at({ gustIn: 29.9 }).score === 62, 'one step at a time');
+    const strong = at({ gustIn: 30 });
+    assert(strong.score === 52 && strong.windStrong && !strong.windFresh, 'gusts of 30: ' + strong.score);
+    assert(at({ windIn: 20, gustIn: 30 }).score === 42, 'blowing hard all day costs more again');
+    // two turns and the moon overhead are on nearly every day, so they earn nothing extra
+    assert(at({ range: 2, nf: 0.15 }).score === 56, 'an ordinary day is worth a fish, no more');
     const neap = model.riverScore({ ...base, range: 1.2, nf: 0.25, major: false, turns: 0 });
     assert(neap.score < a.score - 25, 'neap quarter moon with no turns is a poor river day');
     const flood = model.riverScore({ ...base, rain72: 40 });
@@ -1731,6 +1748,33 @@ await describe('ui', async () => {
     const want = ['7-day forecast', 'Caution and advisory panel', 'Rivers and creeks'];
     assert(heads.slice(0, 3).join('|') === want.join('|'), heads.join('|'));
     assert(html.indexOf('class="dial"') < html.indexOf('class="panel week"'), 'score before the week');
+    state.view = 'ocean';
+  });
+  await it('the rivers page says when the gusts cost points, from the forecast close in (17)', () => {
+    const inshore = new Set(config.ZONES.map(z => z.ptInshore));
+    const page = (near, off) => {
+      const s = calm();
+      s.fc.forEach((p, i) => p.hourly.wind_gusts_10m.fill(inshore.has(i) ? near : off));
+      state.days = model.build(s, { cfg: CFG }).days;
+      state.sel = 1;
+      ui.render();
+      const html = nodes.app.innerHTML;
+      const key = html.match(/class="annun[^]*?<\/ul>|class="annun[^]*/)[0].replace(/<[^>]+>/g, ' ');
+      return { html, key, river: state.days[1].river };
+    };
+    const keep = [state.days, state.sel];
+    state.tab = 'plan';
+    state.view = 'river';
+    const still = page(12, 34),
+      gusty = page(24, 34),
+      hard = page(33, 34);
+    assert(still.river - gusty.river === 10 && still.river - hard.river === 20, 'offshore gusts were used');
+    assert(/gusts 24 kn/.test(gusty.key) && gusty.html.includes('gusts 24<'), gusty.key);
+    assert(gusty.html.includes('Gusty even close in') && !still.html.includes('Gusty even close in'), 'why');
+    assert(hard.html.includes('Blowing hard even close in'), 'why, when strong');
+    // "Steady" in the big type ran off the side of a phone
+    assert(!/class="verdict"/.test(still.html + gusty.html + hard.html), 'only Go is set in the big type');
+    [state.days, state.sel] = keep;
     state.view = 'ocean';
   });
   await it("the rivers page's what's biting has no reef or offshore fish", () => {
@@ -2800,6 +2844,35 @@ await describe('flight log', async () => {
     assert(r.left === 36, 'the rest of the three years waits for the next run: ' + r.left);
     assert(tool.wanted(s, '2026-10-13').includes('2026-10-05'), 'retried while recent');
     assert(!tool.wanted(s, '2026-11-30').includes('2026-10-05'), 'given up once old');
+  });
+  await it('days scored under the old river rule are scored again, newest first, and none are lost (17)', async () => {
+    const d7 = tmp();
+    fs.cpSync(dir, d7, { recursive: true });
+    const file = path.join(d7, 'summary.json');
+    const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+    const old = read();
+    assert(old.riverRule === history.RIVER_RULE && old.riverFrom === old.first, 'a full build is up to date');
+    delete old.riverRule;
+    delete old.riverFrom;
+    old.days.forEach(row => (row[1] = 99));
+    fs.writeFileSync(file, JSON.stringify(old));
+    const run = (fetcher, maxMonths) =>
+      tool.updateHistory({ dir: d7, today: '2026-10-14', fetcher, pause: 0, wait: 0, maxMonths });
+    const river = (s, ds) => s.days[history.daysBetween(s.first, ds)][1];
+    const r = await run(archive().fetcher, 2);
+    let s = read();
+    assert(r.stored === 1096 && s.riverFrom === '2026-09-01', r.stored + ' from ' + s.riverFrom);
+    assert(river(s, '2026-09-01') < 99 && river(s, '2026-08-31') === 99, 'two months so far');
+    const next = tool.wanted(s, '2026-10-13');
+    assert(!next.includes('2026-09-15') && next.includes('2026-08-31'), 'the next run carries on');
+    // August cannot be read: July is done, but August must still be asked for
+    const ok = archive();
+    const gap = async url =>
+      url.includes('end_date=2026-09-01') ? { ok: false, status: 400, error: 'no' } : ok.fetcher(url);
+    await run(gap, 3);
+    s = read();
+    assert(river(s, '2026-07-10') < 99 && s.riverFrom === '2026-09-01', 'August was skipped: ' + s.riverFrom);
+    assert(tool.wanted(s, '2026-10-13').includes('2026-08-15'), 'August is not asked for again');
   });
   await it('a refused or empty archive request stores nothing for that month', async () => {
     const d4 = tmp();

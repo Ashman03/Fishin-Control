@@ -33,6 +33,7 @@ import { build } from '../model.js';
 import { pickVar, hasData, isoDay, localDate, DAY } from '../util.js';
 import {
   HISTORY_FORMAT,
+  RIVER_RULE,
   summariseDay,
   dayHours,
   mergeSummary,
@@ -166,11 +167,22 @@ export function swellHoles(sets, dates) {
   return holes;
 }
 
-/** The dates still to fetch, oldest first: missing, too recent to be final, or gaps still worth retrying. */
+/** The first day whose river score follows today's rule: every later one does too. Null when none does. */
+const riverFrom = summary => (summary && summary.riverRule === RIVER_RULE && summary.riverFrom) || null;
+
+/**
+ * The dates still to fetch, oldest first: missing, too recent to be final, gaps
+ * still worth retrying, or scored under an older river rule.
+ */
 export function wanted(summary, yesterday) {
   const first = firstKept(yesterday);
   const have = new Set();
-  if (summary && summary.first) summary.days.forEach((row, i) => row && have.add(addDays(summary.first, i)));
+  const scored = riverFrom(summary);
+  if (summary && summary.first && scored)
+    summary.days.forEach((row, i) => {
+      const ds = addDays(summary.first, i);
+      if (row && ds >= scored) have.add(ds);
+    });
   const gaveUp = new Set(
     ((summary && summary.gaps) || []).filter(ds => daysBetween(ds, yesterday) > GAP_RETRY_DAYS)
   );
@@ -279,6 +291,9 @@ export async function updateHistory({
     before: summary ? summary.days.filter(Boolean).length : 0
   };
   let gaps = new Set((summary && summary.gaps) || []);
+  // months run newest first, so this moves back as they finish; it stops at one that failed
+  let scored = riverFrom(summary),
+    unbroken = true;
 
   const todo = months.slice(0, maxMonths);
   for (const [i, [ym, dates]] of todo.entries()) {
@@ -296,6 +311,7 @@ export async function updateHistory({
     );
     if (got.error) {
       report.errors.push(ym + ' — ' + got.error);
+      unbroken = false;
       if (got.busy) {
         report.errors.push('Open-Meteo is limiting requests; the next run carries on');
         report.left = months.length - i; // this month included: it is tried again
@@ -312,6 +328,8 @@ export async function updateHistory({
     got.gaps.forEach(ds => gaps.add(ds));
     summary = mergeSummary(summary, got.rows, new Date().toISOString());
     summary.gaps = [...gaps].filter(ds => ds >= summary.first).sort();
+    if (unbroken && (!scored || dates[0] < scored)) scored = dates[0];
+    if (scored) Object.assign(summary, { riverRule: RIVER_RULE, riverFrom: scored });
     writeFileSync(sumFile, JSON.stringify(summary)); // written as it goes, so a cut-off run keeps its work
     report.months++;
     report.days += got.rows.size;

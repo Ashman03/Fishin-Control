@@ -1,5 +1,20 @@
 # Changelog
 
+## 6.5.0
+
+- **Rivers and creeks are scored harder (17).** About 20 days a month read as a "Good river
+  day"; now it is about four.
+  - Fifteen points that nearly every day earned, for two tide turns and an overhead moon,
+    are gone.
+  - Gusts close in now count: 10 points off from 21 kn and 20 off from 30 kn. Those are the
+    close-in match for 25 and 35 kn offshore. None of the 34 days in the last three years
+    that gusted 35 kn or more still reads as good.
+  - The page says when the gusts cost points. The words, colours and their lines are the
+    same, and no ocean score or limit has changed.
+- **"Steady" no longer runs off the side of the screen** on a phone's river page.
+- **The Flight log is scored again to match.** GitHub redoes the three years at the first
+  daily update after the release.
+
 ## 6.4.0
 
 From the full review of 22 December 2026. The numbers are the review's.
