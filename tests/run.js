@@ -2010,7 +2010,7 @@ await describe('ui', async () => {
     );
     assert(cards.join() === 'cond,tide,plan,biting,checks', cards.join());
   });
-  await it('critique 2: the daily score shows the launch and bite figures it is made from', () => {
+  await it('critique 2: the bite sits under the daily score, with the launch score when that is held down', () => {
     state.tab = 'plan';
     state.view = 'ocean';
     state.days.forEach((d, i) => {
@@ -2018,11 +2018,19 @@ await describe('ui', async () => {
       ui.render();
       const html = nodes.app.innerHTML;
       const m = html.match(
-        /<span class="parts"><span>Launch <b[^>]*>(\d+)<\/b><\/span><span>Bite <b[^>]*>(\d+)<\/b>/
+        /<span class="parts">(?:<span>Launch <b[^>]*>(\d+)<\/b><\/span>)?<span>Bite <b[^>]*>(\d+)<\/b>/
       );
-      assert(m, i + ': no parts under the score');
-      assert(+m[1] === d.zones[0].score && +m[2] === d.bite, i + ': ' + m[1] + '/' + m[2]);
+      assert(m && +m[2] === d.bite, i + ': no bite under the score');
+      const launch = d.zones[0].score;
+      assert(m[1] === (d.overall === launch ? undefined : String(launch)), i + ': launch ' + m[1]);
     });
+    const d = state.days[0],
+      was = d.overall;
+    state.sel = 0;
+    d.overall = d.zones[0].score - 1;
+    ui.render();
+    assert(nodes.app.innerHTML.includes('<span>Launch <b'), 'held down, so the launch score shows');
+    d.overall = was;
     state.sel = 0;
   });
   await it('critique 3: the best ramp figures sit in the hero, and the loose pills are gone', () => {
@@ -2845,15 +2853,14 @@ await describe('flight log', async () => {
     assert(tool.wanted(s, '2026-10-13').includes('2026-10-05'), 'retried while recent');
     assert(!tool.wanted(s, '2026-11-30').includes('2026-10-05'), 'given up once old');
   });
-  await it('days scored under the old river rule are scored again, newest first, and none are lost (17)', async () => {
+  await it('days scored under an older rule are scored again, newest first, and none are lost (17)', async () => {
     const d7 = tmp();
     fs.cpSync(dir, d7, { recursive: true });
     const file = path.join(d7, 'summary.json');
     const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
     const old = read();
-    assert(old.riverRule === history.RIVER_RULE && old.riverFrom === old.first, 'a full build is up to date');
-    delete old.riverRule;
-    delete old.riverFrom;
+    assert(old.rule === history.SCORE_RULE && old.ruleFrom === old.first, 'a full build is up to date');
+    old.rule--;
     old.days.forEach(row => (row[1] = 99));
     fs.writeFileSync(file, JSON.stringify(old));
     const run = (fetcher, maxMonths) =>
@@ -2861,7 +2868,7 @@ await describe('flight log', async () => {
     const river = (s, ds) => s.days[history.daysBetween(s.first, ds)][1];
     const r = await run(archive().fetcher, 2);
     let s = read();
-    assert(r.stored === 1096 && s.riverFrom === '2026-09-01', r.stored + ' from ' + s.riverFrom);
+    assert(r.stored === 1096 && s.ruleFrom === '2026-09-01', r.stored + ' from ' + s.ruleFrom);
     assert(river(s, '2026-09-01') < 99 && river(s, '2026-08-31') === 99, 'two months so far');
     const next = tool.wanted(s, '2026-10-13');
     assert(!next.includes('2026-09-15') && next.includes('2026-08-31'), 'the next run carries on');
@@ -2871,7 +2878,7 @@ await describe('flight log', async () => {
       url.includes('end_date=2026-09-01') ? { ok: false, status: 400, error: 'no' } : ok.fetcher(url);
     await run(gap, 3);
     s = read();
-    assert(river(s, '2026-07-10') < 99 && s.riverFrom === '2026-09-01', 'August was skipped: ' + s.riverFrom);
+    assert(river(s, '2026-07-10') < 99 && s.ruleFrom === '2026-09-01', 'August was skipped: ' + s.ruleFrom);
     assert(tool.wanted(s, '2026-10-13').includes('2026-08-15'), 'August is not asked for again');
   });
   await it('a refused or empty archive request stores nothing for that month', async () => {
@@ -3597,24 +3604,67 @@ await describe('full review, December 2026', async () => {
     assert(model.mainWindow({ win: [z.win[1], z.win[0]] }, new Date(+z.win[0].b - 1)) === z.win[1]);
     assert(model.mainWindow({ win: [] }) === null, 'none');
   });
-  await it('6: a good bite cannot lift a no go launch score to amber', () => {
-    assert(util.heldByLaunch(48, 41) === 41 && util.heldByLaunch(48, 42) === 48, 'the line');
-    assert(util.heldByLaunch(30, 20) === 30, 'never raises');
-    assert(/heldByLaunch\(o\.overall, b\.score\)/.test(read('history.js')), 'the Flight log’s stored days');
-    // a day blown out for all but its edges, with the fish biting: 34 launch, 72 bite, was a 44 "Hold"
+  // One ramp's sea and air set by name, the rest left calm
+  const coast = (at, src = calm()) => {
+    config.POINTS.forEach((p, i) => {
+      const o = at[p.zone];
+      if (!o) return;
+      if (o.swell != null) src.mar[i].hourly.swell_wave_height.fill(o.swell);
+      if (o.wind != null) src.fc[i].hourly.wind_speed_10m.fill(o.wind);
+      if (o.gust != null) src.fc[i].hourly.wind_gusts_10m.fill(o.gust);
+    });
+    return src;
+  };
+  await it('the daily score is the best ramp’s own score, whatever the bite', () => {
     const raw = calm();
-    raw.fc.forEach(p =>
-      p.hourly.time.forEach((t, k) => {
-        const v = 10 + 3 * Math.sin(((k - 6) * Math.PI) / 12);
-        p.hourly.wind_speed_10m[k] = v;
-        p.hourly.wind_gusts_10m[k] = v * 1.25;
-        p.hourly.wind_direction_10m[k] = 200;
-      })
+    raw.fc.forEach(p => p.hourly.wind_gusts_10m.fill(17));
+    const flat = r => model.build(r, { cfg: CFG, log: [] }).days.filter(d => !d.caps.length);
+    const red = flat(raw),
+      green = flat(calm());
+    assert(red.length && green.length, 'fixture');
+    assert(new Set(green.map(d => d.bite)).size > 1, 'fixture: the bite varies');
+    [...red, ...green].forEach(d => assert(d.overall === d.zones[0].score, d.overall + ' for ' + d.bite));
+    // the Flight log's stored days, some written while the bite was mixed in
+    const row = [48, 60, 85, 0, 50, 200, 0, 250, 90, 5, 40, ...ZONES.flatMap(() => [30, 0, 14, 20, 90])];
+    const sum = { v: 1, first: '2026-10-01', days: [row] };
+    assert(history.readSummary(sum).days[0].overall === 30, 'a stored day keeps the old mix');
+    // once scored again the stored figure stands: a cap may have held the day down
+    row[0] = 25;
+    const again = from => history.readSummary({ ...sum, rule: history.SCORE_RULE, ruleFrom: from }).days[0];
+    assert(again('2026-10-01').overall === 25, 'a held day was lifted');
+    assert(again('2026-10-02').overall === 30, 'a day before the rescored ones was trusted');
+  });
+  await it('a ramp with no hour inside the limits scores by how far over it is, never above 25', () => {
+    const score = o => {
+      const d = model.build(coast({ burnett: o }), { cfg: CFG, log: [] }).days[1];
+      const z = d.zones.find(x => x.z.id === 'burnett');
+      assert(z.goodHrs === 0 && !z.win.length, 'fixture: no hour inside');
+      return z.score;
+    };
+    const steps = [{ swell: 0.75 }, { swell: 1 }, { swell: 1.4 }, { swell: 2 }].map(score);
+    assert(steps[0] <= 25 && steps[0] >= 20, 'a near miss: ' + steps);
+    steps.reduce((a, b) => (assert(b < a, 'not lower: ' + steps), b));
+    assert(steps[3] === 0, 'far over: ' + steps);
+    const gusts = [13, 20, 31].map(gust => score({ gust }));
+    assert(gusts[0] > gusts[1] && gusts[1] > gusts[2], 'gusts: ' + gusts);
+    // an hour with no reading is unknown, not a near miss
+    assert(
+      model.overLimit({ gap: true, swellChk: 0, wind: 0, gust: 0 }, CFG) === config.TUNING.overLimitFull
     );
-    const days = model.build(raw, { cfg: CFG, log: [] }).days;
-    const held = days.filter(d => d.caps.includes('the launch score is a no go'));
-    assert(held.length && held.every(d => d.overall === 41), 'fixture: a bite that would have lifted it');
-    days.forEach(d => assert(d.zones[0].score >= 42 || d.overall < 42, `${d.zones[0].score} → ${d.overall}`));
+  });
+  await it('a Go says which ramps it is for, and which are a no go', () => {
+    const html = show(coast({ baffle: { swell: 1 }, miara: { swell: 1 }, burnett: { swell: 1 } }), {
+      sel: 1
+    });
+    const why = html.match(/<p class="why">([^<]*)/)[1];
+    assert(/Go at (Elliott Heads and Walkers Point|Walkers Point and Elliott Heads)\./.test(why), why);
+    const no = why.match(/No go at (.*)\./)[1];
+    ['Baffle Creek', 'Kolan River', 'Burnett Heads'].forEach(n => assert(no.includes(n), why));
+    const all = show(calm(), { sel: 1 }).match(/<p class="why">([^<]*)/)[1];
+    assert(!/Go at|No go/.test(all), 'every ramp is a go, so nothing to add: ' + all);
+    const one = { zones: state.days[1].zones.map((z, i) => ({ ...z, score: i ? 50 : 90 })) };
+    assert(/^Go at [^,]+ only\.$/.test(ui.rampLine(one, 'Go', state.days[1].d0)), 'one ramp');
+    assert(ui.rampLine(one, 'River day') === '', 'a red day has no ramps to name');
   });
   await it('8: the March tip does not send you after Spanish mackerel in their closed season', async () => {
     const { activeClosures } = await imp('closures');

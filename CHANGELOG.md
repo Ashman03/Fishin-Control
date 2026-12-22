@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.6.0
+
+- **The daily score is now the best ramp's own launch score.** It used to mix in the bite,
+  so a day could read 39 when its best ramp read 33. Bite now sits beside it and no longer
+  moves the call. About 20 of the last 1,096 days go from amber to Go, because a poor bite
+  was holding them down. No red day changes colour, and no Go is lost.
+- **No go ramps no longer all read 25.** A ramp with no hour inside your limits scores from
+  25 for a near miss down to 0 at two and a half times a limit.
+- **A Go says where it is for,** such as "Go at Walkers Point only. No go at Baffle Creek,
+  Kolan River and Burnett Heads."
+- Your limits, launch windows, bite and river scores are unchanged. The Flight log is
+  scored again to match.
+
 ## 6.5.0
 
 - **Rivers and creeks are scored harder (17).** About 20 days a month read as a "Good river

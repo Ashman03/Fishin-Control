@@ -11,7 +11,7 @@
  * moving a sample point changes the forecast as surely as changing a weight.
  */
 
-export const APP_VERSION = '6.5.0';
+export const APP_VERSION = '6.6.0';
 export const TZ = 'Australia/Brisbane';
 
 /** The user's go / no-go limits. Swell is swell height, as BOM reports it. */
@@ -58,6 +58,9 @@ export const TUNING = Object.freeze({
   topHours: 5,
   targetGoodHours: 6,
   windowFloor: 0.55,
+  // a ramp with no hour inside the limits scores 25 at most, and nothing once its
+  // closest hours are this far over: 1.5 is two and a half times the limit
+  overLimitFull: 1.5,
   minWindowHours: 2,
 
   // confidence guards: caps applied to the overall score

@@ -33,7 +33,7 @@ import { build } from '../model.js';
 import { pickVar, hasData, isoDay, localDate, DAY } from '../util.js';
 import {
   HISTORY_FORMAT,
-  RIVER_RULE,
+  SCORE_RULE,
   summariseDay,
   dayHours,
   mergeSummary,
@@ -167,17 +167,17 @@ export function swellHoles(sets, dates) {
   return holes;
 }
 
-/** The first day whose river score follows today's rule: every later one does too. Null when none does. */
-const riverFrom = summary => (summary && summary.riverRule === RIVER_RULE && summary.riverFrom) || null;
+/** The first day whose scores follow today's rule: every later one does too. Null when none does. */
+const ruleFrom = summary => (summary && summary.rule === SCORE_RULE && summary.ruleFrom) || null;
 
 /**
  * The dates still to fetch, oldest first: missing, too recent to be final, gaps
- * still worth retrying, or scored under an older river rule.
+ * still worth retrying, or scored under an older rule.
  */
 export function wanted(summary, yesterday) {
   const first = firstKept(yesterday);
   const have = new Set();
-  const scored = riverFrom(summary);
+  const scored = ruleFrom(summary);
   if (summary && summary.first && scored)
     summary.days.forEach((row, i) => {
       const ds = addDays(summary.first, i);
@@ -292,7 +292,7 @@ export async function updateHistory({
   };
   let gaps = new Set((summary && summary.gaps) || []);
   // months run newest first, so this moves back as they finish; it stops at one that failed
-  let scored = riverFrom(summary),
+  let scored = ruleFrom(summary),
     unbroken = true;
 
   const todo = months.slice(0, maxMonths);
@@ -329,7 +329,7 @@ export async function updateHistory({
     summary = mergeSummary(summary, got.rows, new Date().toISOString());
     summary.gaps = [...gaps].filter(ds => ds >= summary.first).sort();
     if (unbroken && (!scored || dates[0] < scored)) scored = dates[0];
-    if (scored) Object.assign(summary, { riverRule: RIVER_RULE, riverFrom: scored });
+    if (scored) Object.assign(summary, { rule: SCORE_RULE, ruleFrom: scored });
     writeFileSync(sumFile, JSON.stringify(summary)); // written as it goes, so a cut-off run keeps its work
     report.months++;
     report.days += got.rows.size;

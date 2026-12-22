@@ -925,6 +925,25 @@ export const VERDICT_COLOUR = {
   'Window closed': 'var(--mute)'
 };
 
+/** "A", "A and B", "A, B and C". */
+const listed = names =>
+  names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names.join('');
+
+/**
+ * Which ramps the day's call covers. The daily score is the best ramp's, so a
+ * Go with other ramps on no go has to say so. Empty when all agree.
+ */
+export function rampLine(day, word, now = new Date()) {
+  const name = z => esc(short(z.z.name));
+  const go = day.zones.filter(z => z.score >= LINES.ocean[0] && z.win.some(w => w.b > now)),
+    no = day.zones.filter(z => z.score < LINES.ocean[1]);
+  if (word === 'River day' || (!no.length && (word !== 'Go' || go.length === day.zones.length))) return '';
+  const parts = [];
+  if (word === 'Go') parts.push(`Go at ${listed(go.map(name))}${go.length === 1 ? ' only' : ''}.`);
+  if (no.length) parts.push(`No go at ${listed(no.map(name))}.`);
+  return parts.join(' ');
+}
+
 /**
  * The verdict for a day as it stands at `now`: [word, why]. Once today's last
  * window has closed the day is no longer a Go, whatever it scored; while
@@ -933,7 +952,8 @@ export const VERDICT_COLOUR = {
 export function dayCall(day, now = new Date()) {
   const [word, why] = verdict(day.overall, day.river);
   const best = day.zones[0];
-  if (word === 'River day' || !best.win.length || best.win.some(w => w.b > now)) return [word, why];
+  if (word === 'River day' || !best.win.length || best.win.some(w => w.b > now))
+    return [word, [why, rampLine(day, word, now)].filter(Boolean).join(' ')];
   const last = Math.max(...best.win.map(w => +w.b));
   const other = day.zones.find(z => z.win.some(w => w.b > now));
   if (!other)
@@ -1152,7 +1172,8 @@ function renderOcean() {
   <div class="deck ocean">
     <div class="col col-a">
       <section class="panel hero">${dailyScore(day.overall, 'Daily score', LINES.ocean, [
-        ['Launch', best.score, LINES.ocean],
+        // the daily score is the best ramp's launch score, unless something holds it down
+        ...(day.overall !== best.score ? [['Launch', best.score, LINES.ocean]] : []),
         ['Bite', day.bite, LINES.bite]
       ])}
         ${call(
@@ -1706,7 +1727,7 @@ function histDay(d, rampId) {
     rampId
       ? []
       : [
-          ['Launch', best.score, LINES.ocean],
+          ...(d.overall !== best.score ? [['Launch', best.score, LINES.ocean]] : []),
           ['Bite', d.bite, LINES.bite]
         ]
   )}
