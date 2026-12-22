@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.6.0
 
 - **The daily score is now the best ramp's own launch score.** It used to mix in the bite,
   so a day could read 39 when its best ramp read 33. Bite now sits beside it and no longer

@@ -178,7 +178,9 @@ export function readSummary(json) {
     o.bestId = (ZONES[o.best] || ZONES[0]).id;
     // the best ramp's figures, as the day's own
     const b = o.ramps.find(x => x.id === o.bestId);
-    o.overall = b.score; // days stored before SCORE_RULE 3 had the bite mixed in
+    // days stored under an older rule had the bite mixed in; the rest are already
+    // right, with any cap that held the day down
+    if (json.rule !== SCORE_RULE || !json.ruleFrom || ds < json.ruleFrom) o.overall = b.score;
     Object.assign(o, { wind: b.wind, gust: b.gust, swellMax: b.swellMax });
     days.push(o);
   });
