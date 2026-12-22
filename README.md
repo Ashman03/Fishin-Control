@@ -68,9 +68,12 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
   reads as 0 m (Ashley's choice), but a day the forecast doesn't reach at all, because the
   service is down or the phone's saved copy has run out, is marked `noWaves` and capped at
   `capNoWaves` (55).
-- **A no go launch score stays red.** Bite is part of the daily score, but
-  `heldByLaunch()` in `util.js` keeps the day at 41 or less when its best ramp is under 42.
-  `history.js` applies it to days stored before the rule.
+- **The daily score is the best ramp's launch score,** held down only by the caps
+  (`day.caps`). Bite is shown beside it and never moves the call. When a Go doesn't cover
+  every ramp, the top card names the ones it does and the no go ones (`rampLine()`).
+- **No go ramps are spread by how far over they are.** A ramp with no hour inside the
+  limits scores 25 at most, falling to 0 as its five closest hours reach two and a half
+  times a limit (`overLimit()`, `overLimitFull`). It never decides a call.
 - **A window that has closed is over.** `mainWindow()` in `model.js` picks the window a
   ramp's figures describe (the longest; today, one still to come), and the top card, the
   panel, the site tags and the alerts all use it. `dayCall()` in `ui.js` turns today's
@@ -106,7 +109,7 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
   strongest gust 2 km out, which takes off 10 points from 21 kn and 20 from 30 kn. The base
   is low because two tide turns and an overhead moon are worth 15 points on nearly every
   day. The Forecast tab switches between Ocean and Rivers.
-- **Changing `riverScore()` means scoring the Flight log again.** Raise `RIVER_RULE` in
+- **Changing a score means scoring the Flight log again.** Raise `SCORE_RULE` in
   `history.js`; the next History update (about ten minutes, on GitHub) redoes all three
   years, newest month first.
 - **Never put real fishing marks in the code**: the site is public. (The My marks tab was
@@ -141,7 +144,7 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
   Bite at its lamp's 60 / 45, and the Models % takes its Models lamp's colour. Nothing
   uses outlined text. The page reads from the top: the daily score, then the 7-day
   forecast, then the caution and advisory panel and the detail below it. Under the Ocean
-  daily score sit the launch and bite figures it is made from, and beside it the best
+  daily score sits the bite (and the launch score, on a day something holds it down), and beside it the best
   ramp's figures (`.readout`). On both pages the panel is an annunciator (`.annun`): a
   navy bezel with corner screws holding a glowing glass key per station, the call small
   above the station name. Phones get a bottom sections bar; from 900 px wide the layout
@@ -163,7 +166,7 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
 Needs Node 18+ for the tests and tools only; the site itself needs nothing.
 
 ```
-npm test             # 294 tests, no dependencies, clock pinned to Queensland time
+npm test             # 296 tests, no dependencies, clock pinned to Queensland time
 npm run bundle       # dist/fishin-control.html — whole app in one file, for local preview
 npm run lint         # Prettier formatting check (npm run format to fix)
 ```

@@ -29,7 +29,6 @@ import {
   pickVar,
   hasData,
   fromNewOrFull,
-  heldByLaunch,
   HOUR,
   DAY
 } from './util.js';
@@ -77,6 +76,17 @@ export const swellCheck = (swell, swellEff) => Math.max(swell, swellEff);
  */
 export const passes = (swellChk, wind, gust, cfg) =>
   swellChk <= cfg.maxSwell && wind <= cfg.maxWind && gust <= cfg.maxGust;
+
+/**
+ * How far an hour's worst figure is over its limit, as a share of the limit:
+ * 0 at or under it, 1 at twice the limit. It only spreads the scores of ramps
+ * that are already a no go; `passes` decides. An hour with no wind or gust
+ * figure is unknown, not a near miss, so it counts as far over.
+ */
+export const overLimit = (h, cfg) =>
+  h.gap
+    ? TUNING.overLimitFull
+    : Math.max(0, h.swellChk / cfg.maxSwell - 1, h.wind / cfg.maxWind - 1, h.gust / cfg.maxGust - 1);
 
 /**
  * Soft score deductions for things that make the water worse than its
@@ -568,10 +578,16 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
       const day = hours.filter(h => h.t >= from && h.t <= to);
       const top = [...day].sort((a, b) => b.z.s - a.z.s).slice(0, TUNING.topHours);
       const goodHrs = day.filter(h => h.z.ok).length;
-      const score = Math.round(
+      let score =
         mean(top.map(h => h.z.s)) *
-          (TUNING.windowFloor + (1 - TUNING.windowFloor) * clamp(goodHrs / TUNING.targetGoodHours, 0, 1))
-      );
+        (TUNING.windowFloor + (1 - TUNING.windowFloor) * clamp(goodHrs / TUNING.targetGoodHours, 0, 1));
+      // with no hour inside the limits every ramp used to read 25, near miss or
+      // gale; its closest hours now say how far off it is
+      if (!goodHrs && day.length) {
+        const over = day.map(h => overLimit(h, cfg)).sort((a, b) => a - b);
+        score *= 1 - lerp(mean(over.slice(0, TUNING.topHours)), 0, TUNING.overLimitFull);
+      }
+      score = Math.round(score);
       const barWin = [];
       let rb = null;
       for (const h of day) {
@@ -690,13 +706,10 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
     if (hint) bite += hint.delta;
     bite = clamp(Math.round(bite), 5, 95);
 
-    let overall = Math.round(clamp(0.74 * best.score + 0.26 * bite, 0, 100));
+    // the daily score is the best ramp's own, so it always matches the map; the
+    // bite stands beside it and never moves the call
+    let overall = best.score;
     const caps = [];
-    const held = heldByLaunch(overall, best.score);
-    if (held < overall) {
-      overall = held;
-      caps.push('the launch score is a no go');
-    }
     // The ensemble is the purpose-built measure of forecast uncertainty, so when
     // it is available and confident, a spread between the headline models does
     // not override it. Without a confident ensemble the spread still caps the day.

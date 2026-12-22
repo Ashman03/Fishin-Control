@@ -23,15 +23,16 @@
  * be compared fairly.
  */
 import { ZONES, DEFAULTS } from './config.js';
-import { localDate, isoDay, pad, mean, heldByLaunch, LINES, DAY, HOUR } from './util.js';
+import { localDate, isoDay, pad, mean, LINES, DAY, HOUR } from './util.js';
 
 export const HISTORY_YEARS = 3;
 export const HISTORY_FORMAT = 1;
 /**
- * Raise this when riverScore() changes, so the stored days are scored again and
- * the Flight log agrees with the forecast. 2: December 2026, wind counts.
+ * Raise this when a launch, bite or river score changes, so the stored days are
+ * scored again and the Flight log agrees with the forecast. 2: wind counts on
+ * the rivers. 3: no go ramps are spread by how far over the limits they are.
  */
-export const RIVER_RULE = 2;
+export const SCORE_RULE = 3;
 export const HISTORY_BRANCH = 'history-data';
 export const HISTORY_BASE = `https://raw.githubusercontent.com/Ashman03/Fishin-Control/${HISTORY_BRANCH}/`;
 export const summaryUrl = () => HISTORY_BASE + 'summary.json';
@@ -177,7 +178,7 @@ export function readSummary(json) {
     o.bestId = (ZONES[o.best] || ZONES[0]).id;
     // the best ramp's figures, as the day's own
     const b = o.ramps.find(x => x.id === o.bestId);
-    o.overall = heldByLaunch(o.overall, b.score); // days stored before the rule came in
+    o.overall = b.score; // days stored before SCORE_RULE 3 had the bite mixed in
     Object.assign(o, { wind: b.wind, gust: b.gust, swellMax: b.swellMax });
     days.push(o);
   });
