@@ -11,7 +11,7 @@
  * moving a sample point changes the forecast as surely as changing a weight.
  */
 
-export const APP_VERSION = '6.3.2';
+export const APP_VERSION = '6.4.0';
 export const TZ = 'Australia/Brisbane';
 
 /** The user's go / no-go limits. Swell is swell height, as BOM reports it. */
@@ -113,6 +113,7 @@ export const TUNING = Object.freeze({
 
   // network
   fetchTimeoutMs: 15000,
+  retryTimeoutMs: 5000, // the backup swell model, when the swell service has already hung once
   pastDays: 2,
   forecastDays: 7
 });
@@ -337,7 +338,7 @@ export const SEASON = {
     sp: ['Barramundi', 'Mangrove jack', 'Threadfin', 'Grunter', 'Spanish mackerel', 'Coral trout'],
     bait: ['Live baits', 'Fresh prawn', 'Gar for trolling'],
     lure: ['Plastics', 'Trolled hardbodies', 'Stickbaits over bait schools'],
-    note: 'Best month of the year for a big spanish close in, if you get a calm window.'
+    note: 'Spanish mackerel are closed from 1 to 21 March. From the 22nd it is the best time of the year for a big one close in, if you get a calm window.'
   },
   3: {
     t: 'First cool change',

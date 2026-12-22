@@ -25,9 +25,9 @@ import {
   SEASON,
   RIVER_SEASON
 } from './config.js';
-import { state, save, validLimits } from './store.js';
+import { state, save, forget, validLimits, backupText, restoreBackup } from './store.js';
 import { attempt } from './data.js';
-import { build, seaWord, conditionsFor } from './model.js';
+import { build, seaWord, conditionsFor, mainWindow } from './model.js';
 import {
   summaryUrl,
   hoursUrl,
@@ -123,7 +123,7 @@ export function dial(score, lines = LINES.ocean) {
      ${tick(lines[0])}${tick(lines[1])}
    </g>
    <text x="41" y="90" text-anchor="middle" font-size="38" font-weight="700" fill="${c}" class="dial-num">${score}</text>
-   <text x="41" y="107" text-anchor="middle" font-size="11" fill="#bde9fb" class="dial-sub">out of 100</text>
+   <text x="41" y="107" text-anchor="middle" font-size="12" fill="#bde9fb" class="dial-sub">out of 100</text>
   </svg>`;
 }
 
@@ -215,7 +215,14 @@ function banners(day) {
           '. Conditions may have changed. Do not launch on it.'
       )
     );
-  if (day && day.noWaves)
+  if (day && day.swellStops)
+    out.push(
+      notice(
+        'No swell forecast for this day',
+        'The swell saved on this phone stops before this day, so its score is wind-only and capped. It is never a Go without a swell figure.'
+      )
+    );
+  else if (day && day.noWaves)
     out.push(
       notice(
         'Swell data unavailable',
@@ -245,11 +252,42 @@ function banners(day) {
   return out.join('');
 }
 
+/** A figure on a chart. 13 units is about 12 px at phone width. */
+const chartText = (x, y, anchor, colour, s) =>
+  `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="13" fill="${colour}" font-family="Space Grotesk,sans-serif">${s}</text>`;
+
+/**
+ * The three limits as dotted lines, each figure in the margin beside its line
+ * and in its line's colour, so nothing is written across the chart. The wind
+ * and gust figures are nudged apart when their lines are close.
+ */
+function limitLines(W, P, sy, wy, cfg) {
+  const row = (y, c) =>
+    `<line x1="${P}" x2="${W - P}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${c}" stroke-opacity=".6" stroke-dasharray="2 4"/>`;
+  const ys = sy(cfg.maxSwell),
+    yw = wy(cfg.maxWind),
+    yg = wy(cfg.maxGust);
+  const gap = Math.max(0, 13 - Math.abs(yw - yg)) / 2;
+  const up = yg <= yw ? -1 : 1; // the higher line's figure moves up
+  return (
+    row(ys, 'var(--sky)') +
+    row(yw, 'var(--mid)') +
+    row(yg, 'var(--no)') +
+    chartText(P - 4, ys + 4, 'end', 'var(--sky)', cfg.maxSwell) +
+    chartText(W - P + 4, yw + 4 - up * gap, 'start', 'var(--mid)', cfg.maxWind) +
+    chartText(W - P + 4, yg + 4 + up * gap, 'start', 'var(--no)', cfg.maxGust)
+  );
+}
+
+/** The legend's word on those lines. */
+const limitKey = cfg =>
+  `<span><i class="ln lim"></i>Limits: ${cfg.maxSwell} m, ${cfg.maxWind} kn, gusts ${cfg.maxGust} kn</span>`;
+
 function condChart(zone, cfg) {
   // drawn at roughly phone width, so its labels read at their real size
-  const W = 420,
+  const W = 340,
     H = 170,
-    P = 22,
+    P = 30,
     hrs = zone.hours;
   if (!hrs.length) return '';
   const t0 = +hrs[0].t,
@@ -280,33 +318,32 @@ function condChart(zone, cfg) {
         `<rect class="storm" x="${x(h.t)}" y="8" width="${Math.max(2, x(+h.t + HOUR) - x(h.t))}" height="${H - 24}" fill="url(#stormHatch)" opacity="${h.stormNow === 2 ? 0.9 : 0.5}"/>`
     )
     .join('');
-  const label = (t, txt) =>
-    `<text x="${x(t)}" y="${H - 2}" text-anchor="middle" font-size="10.5" fill="#95b8cd" font-family="Space Grotesk,sans-serif">${txt}</text>`;
+  const label = (t, txt) => chartText(x(t), H - 3, 'middle', '#95b8cd', txt);
   // the two scales: swell in metres up the left, wind in knots up the right
-  const scale = (xx, anchor, colour, txt) =>
-    `<text x="${xx}" y="22" text-anchor="${anchor}" font-size="10.5" fill="${colour}" font-family="Space Grotesk,sans-serif">${txt}</text>`;
+  const scale = (xx, anchor, colour, txt) => chartText(xx, 21, anchor, colour, txt);
+  // a day the swell forecast doesn't reach draws no swell line, not a flat calm one
+  const swell = zone.noSwell
+    ? ''
+    : `<path d="${line(sy, h => h.swellChk)}" fill="none" stroke="var(--sky)" stroke-width="2.4"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Swell, wind and gusts through the day">
    <defs><pattern id="stormHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
      <rect width="2" height="6" fill="#e9f4fb" opacity=".3"/></pattern></defs>
    <rect x="${P}" y="8" width="${W - P * 2}" height="${H - 24}" fill="rgba(0,0,0,.22)"/>
    ${bands}${storms}
    ${scale(P + 3, 'start', 'var(--sky)', maxS.toFixed(1) + ' m')}${scale(W - P - 3, 'end', 'var(--mid)', Math.round(maxW) + ' kn')}
-   <line x1="${P}" x2="${W - P}" y1="${sy(cfg.maxSwell)}" y2="${sy(cfg.maxSwell)}" stroke="var(--sky)" stroke-opacity=".45" stroke-dasharray="2 4"/>
-   <line x1="${P}" x2="${W - P}" y1="${wy(cfg.maxWind)}" y2="${wy(cfg.maxWind)}" stroke="var(--no)" stroke-opacity=".35" stroke-dasharray="2 4"/>
+   ${limitLines(W, P, sy, wy, cfg)}
    <path d="${line(wy, h => h.gust)}" fill="none" stroke="var(--no)" stroke-width="1.4" stroke-dasharray="4 3" opacity=".75"/>
    <path d="${line(wy, h => h.wind)}" fill="none" stroke="var(--mid)" stroke-width="2"/>
-   <path d="${line(sy, h => h.swellChk)}" fill="none" stroke="var(--sky)" stroke-width="2.4"/>
+   ${swell}
    ${[0, 6, 12, 18].map(hr => label(t0 + hr * HOUR, pad(hr) + ':00')).join('')}
-   <text x="${P + 3}" y="${sy(cfg.maxSwell) - 5}" font-size="10" fill="#95b8cd" font-family="Space Grotesk,sans-serif">SWELL LIMIT ${cfg.maxSwell} M</text>
-   <text x="${W - P - 3}" y="${wy(cfg.maxWind) - 5}" text-anchor="end" font-size="10" fill="#95b8cd" font-family="Space Grotesk,sans-serif">WIND LIMIT ${cfg.maxWind} KN</text>
   </svg>`;
 }
 
 /** Tide curve plotted against real time, so the curve and its markers cannot drift apart. */
 function tideSVG(day) {
-  const W = 420,
+  const W = 340,
     H = 132,
-    P = 20,
+    P = 14,
     pts = day.tideCurve.filter(h => h.v != null);
   if (pts.length < 4) return '<p class="sub">No modelled tide curve for this day — use the MSQ table.</p>';
   const vs = pts.map(h => h.v),
@@ -331,7 +368,7 @@ function tideSVG(day) {
       const cx = x(t.t),
         cy = y(t.v);
       return `<circle cx="${cx}" cy="${cy}" r="3.6" fill="${t.hi ? 'var(--sky2)' : 'var(--sky)'}"/>
-      <text x="${cx}" y="${t.hi ? cy - 9 : cy + 16}" text-anchor="middle" font-size="11" fill="#e9f4fb"
+      <text x="${clamp(cx, 18, W - 18)}" y="${t.hi ? cy - 9 : cy + 16}" text-anchor="middle" font-size="13" fill="#e9f4fb"
         font-family="Space Grotesk,sans-serif">${hhmm(t.t)}</text>`;
     })
     .join('');
@@ -372,13 +409,28 @@ function tabs() {
 /** A section heading: spaced capitals, with a quieter note on the right. */
 const sect = (title, note = '') => `<h2 class="sect">${title}${note ? ` <span>${note}</span>` : ''}</h2>`;
 
+/** Bar risk is amber, or red when it says to stay off: one colour wherever it shows. */
+const barKey = level => (level >= 3 ? 'no' : 'mid');
+
+/** The hours the bar warning covers; `max` keeps it short: "13:00–15:00 +1". */
+function barTimes(zone, max = Infinity) {
+  const w = zone.barWin;
+  const more = w.length - max;
+  return (
+    w
+      .slice(0, max)
+      .map(x => hhmm(x.a) + '–' + hhmm(x.b))
+      .join(', ') + (more > 0 ? ' +' + more : '')
+  );
+}
+
 function barCard(zone) {
   if (!zone.barWin.length) return '';
   const worst = Math.max(...zone.barWin.map(w => w.max));
   return alertBox(
-    worst >= 3 ? 'no' : 'mid',
+    barKey(worst),
     worst >= 3 ? 'Bar · stay off it' : 'Bar · wind against tide',
-    `<p class="sub">${zone.barWin.map(w => hhmm(w.a) + '–' + hhmm(w.b)).join(', ')} at ${esc(zone.z.ramp.split(',')[0])}.
+    `<p class="sub">${barTimes(zone)} at ${esc(zone.z.ramp.split(',')[0])}.
     A run-out into an onshore breeze stands the bar up regardless of what the swell number says.
     ${worst >= 3 ? 'Plan to stay off the bar through these hours.' : 'Treat it with respect, and never cross on the last of the run-out into wind.'}</p>
     <p class="sub">Indicative only: worked out from one tide curve off Burnett Heads, not this bar's own tide.
@@ -432,14 +484,14 @@ const sourceLink = ([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${
 const STATUS = { go: 'GO', hold: 'HOLD', nogo: 'NO GO' };
 
 /**
- * The hours a ramp's figures describe: its first launch window if it has one,
- * otherwise the whole of the fishing day. The caution panel and the launch
- * sites list both use it, so the two never quote different stretches of the
+ * The hours a ramp's figures describe: its longest launch window if it has one
+ * (today, one that hasn't closed), otherwise the whole of the fishing day. The
+ * top card, the caution panel and the launch sites list all use it, so they never quote different stretches of the
  * day (6.2.0 showed the window's 3–8 kn in the panel beside the day's
  * 11–21 kn in red on the same ramp).
  */
-export function figureHours(day, zone) {
-  const w = zone.win[0];
+export function figureHours(day, zone, now = new Date()) {
+  const w = mainWindow(zone, now);
   const hrs = w
     ? zone.hours.filter(h => h.t >= w.a && h.t < w.b)
     : zone.hours.filter(h => h.t >= day.from && h.t <= day.to);
@@ -460,27 +512,28 @@ export function rampTags(day, z, cfg) {
     )
   );
   return (
-    tag(hi('swellChk') <= cfg.maxSwell, 'swell ' + span(lo('swell'), hi('swell')) + ' m') +
+    (z.noSwell
+      ? '<span class="tag mid">no swell data</span>'
+      : tag(hi('swellChk') <= cfg.maxSwell, 'swell ' + span(lo('swell'), hi('swell')) + ' m')) +
     tag(!gap && hi('wind') <= cfg.maxWind, span(lo('wind'), hi('wind'), 0) + ' kn ' + dir) +
     tag(!gap && hi('gust') <= cfg.maxGust, 'gusts ' + Math.round(hi('gust'))) +
     (w
       ? `<span class="tag ok">window ${hhmm(w.a)}–${hhmm(w.b)}</span>`
       : `<span class="tag">${z.goodHrs} h ok · no window</span>`) +
-    (z.barMax >= 2 ? '<span class="tag bad">bar risk</span>' : '') +
+    (z.barMax >= 2 ? `<span class="tag ${barKey(z.barMax) === 'no' ? 'bad' : 'mid'}">bar risk</span>` : '') +
     (z.prob != null ? `<span class="tag">${z.prob}% chance</span>` : '')
   );
 }
 
 /**
- * The caution and advisory panel for one ramp on one day. Each station reads GO when its
- * own limit holds for at least a full window of daylight, HOLD when it holds
- * for some of it, NO GO when it never does.
+ * The caution and advisory panel for one ramp on one day. Swell, wind and gusts
+ * read GO when every hour in the figure beneath is inside the limit, HOLD when
+ * only some of the daylight is, NO GO when none of it is.
  */
 function cautionPanel(day, zone) {
   const cfg = state.cfg;
   const daylight = zone.hours.filter(h => h.t >= day.from && h.t <= day.to);
   const hours = test => daylight.filter(test).length;
-  const station = n => (n >= TUNING.minWindowHours ? 'go' : n > 0 ? 'hold' : 'nogo');
   const closed = activeClosures(day.d0, zone.z);
 
   // Show the figures for the hours the verdict is about: the best window if
@@ -488,20 +541,33 @@ function cautionPanel(day, zone) {
   // so the window reads 06–18 to fit a phone-width column. A day's peak gust beside a
   // GO for the window reads as a contradiction.
   const { w, hrs: inWin } = figureHours(day, zone);
+  const closedNow = w && w.b <= new Date();
+  // the lamp and its figure must agree: 10–14 kn read GO against a 10 kn limit
+  // because two hours of the day were inside it
+  const station = test => {
+    const n = hours(test);
+    return n >= TUNING.minWindowHours && inWin.every(test) ? 'go' : n > 0 ? 'hold' : 'nogo';
+  };
   const lo = k => Math.min(...inWin.map(h => h[k])),
     hi = k => Math.max(...inWin.map(h => h[k]));
 
   const [models, modelsVal] = modelsLamp(day);
 
   const rows = [
-    ['Swell', station(hours(h => h.swellChk <= cfg.maxSwell)), span(lo('swell'), hi('swell')) + ' m'],
+    zone.noSwell
+      ? ['Swell', 'hold', 'no data']
+      : ['Swell', station(h => h.swellChk <= cfg.maxSwell), span(lo('swell'), hi('swell')) + ' m'],
     // an hour with no wind or gust figure is not inside the limit
-    ['Wind', station(hours(h => !h.gap && h.wind <= cfg.maxWind)), span(lo('wind'), hi('wind'), 0) + ' kn'],
-    ['Gusts', station(hours(h => !h.gap && h.gust <= cfg.maxGust)), 'to ' + Math.round(hi('gust')) + ' kn'],
+    ['Wind', station(h => !h.gap && h.wind <= cfg.maxWind), span(lo('wind'), hi('wind'), 0) + ' kn'],
+    ['Gusts', station(h => !h.gap && h.gust <= cfg.maxGust), 'to ' + Math.round(hi('gust')) + ' kn'],
     [
       'Window',
-      zone.win.length ? 'go' : zone.goodHrs ? 'hold' : 'nogo',
-      w ? hhmm(w.a) + '–' + hhmm(w.b) + ' · ' + zone.goodHrs + ' h' : zone.goodHrs + ' h'
+      closedNow ? 'nogo' : w && !zone.noSwell ? 'go' : zone.goodHrs ? 'hold' : 'nogo',
+      closedNow
+        ? 'closed ' + hhmm(w.b)
+        : w
+          ? hhmm(w.a) + '–' + hhmm(w.b) + ' · ' + Math.round((w.b - w.a) / HOUR) + ' h'
+          : zone.goodHrs + ' h'
     ],
     ['Models', models, modelsVal],
     [
@@ -516,6 +582,13 @@ function cautionPanel(day, zone) {
       zone.stormFrom
         ? (zone.stormMax === 2 ? 'risk from ' : 'unstable from ') + hhmm(zone.stormFrom)
         : 'none forecast'
+    ],
+    // the bar card's own colours: amber to treat with care, red to stay off it
+    [
+      'Bar',
+      zone.barMax >= 2 ? (barKey(zone.barMax) === 'no' ? 'nogo' : 'hold') : 'go',
+      zone.barMax >= 2 ? barTimes(zone, 1) : 'no warning',
+      zone.barMax >= 2 ? 'wind against tide ' + barTimes(zone) : ''
     ],
     ['Rules', closed.length ? 'hold' : 'go', closed.length ? closed.length + ' closed' : 'all open']
   ];
@@ -538,7 +611,7 @@ function advisoryHTML(rows, label) {
     .filter(count)
     .map(st => count(st) + ' ' + STATUS[st])
     .join(' · ');
-  const list = `<div class="adv tiles" role="list" aria-label="${esc(label)}">
+  const list = `<div class="adv tiles${rows.length === 9 ? ' nine' : ''}" role="list" aria-label="${esc(label)}">
     ${rows
       .map(
         ([k, st, v, full]) => `<div class="adv-row" role="listitem" data-st="${st}">
@@ -552,14 +625,20 @@ function advisoryHTML(rows, label) {
   return `<div class="annun">${SCREWS}${sect('Caution and advisory panel', tally)}${list}</div>`;
 }
 
-/** Earliest launch window still ahead (or open now) across the whole week. */
+/** Earliest launch window still ahead (or open now) across the whole week, on days with a swell forecast. */
 export function nextWindow(now = new Date()) {
   let best = null;
-  for (const d of state.days)
+  for (const d of state.days.filter(x => !x.noWaves))
     for (const z of d.zones)
       for (const w of z.win) if (w.b > now && (!best || w.a < best.w.a)) best = { d, z, w };
   return best;
 }
+
+/** How many of today's launch windows have opened or closed so far: the page is redrawn when it changes. */
+export const windowEdges = (now = new Date()) =>
+  state.days[0]
+    ? state.days[0].zones.flatMap(z => z.win).reduce((n, w) => n + (w.a <= now) + (w.b <= now), 0)
+    : 0;
 
 /** Split a duration into zero-padded days, hours, minutes and seconds. */
 export function clockParts(ms) {
@@ -587,6 +666,11 @@ const CLOCK_UNITS = [
  * digits each second without rebuilding anything.
  */
 export function countdown(now = new Date()) {
+  // a made-up window must never be counted down to
+  if (state.demo)
+    return `<div class="tminus nogo" id="tminus">
+      <div class="tm-head"><span class="tm-label">Hold</span>
+      <span class="tm-where">No live forecast, so no countdown</span></div></div>`;
   const n = nextWindow(now);
   if (!n)
     return `<div class="tminus nogo" id="tminus">
@@ -665,7 +749,8 @@ function closuresCard(day, zone) {
 }
 
 function freshGoBanner() {
-  if (!state.freshGo || !state.freshGo.length) return '';
+  const fresh = (state.freshGo || []).filter(g => !g.until || g.until > Date.now());
+  if (!fresh.length) return '';
   const item = g =>
     shortDate(new Date(g.ds + 'T12:00')) +
     ' · ' +
@@ -675,8 +760,8 @@ function freshGoBanner() {
     (g.from ? ' · ' + g.from + '–' + g.to : '');
   return alertBox(
     'go',
-    `New go ${state.freshGo.length > 1 ? 'days' : 'day'}`,
-    `<p class="sub">${state.freshGo.map(item).join('<br>')}</p>`,
+    `New go ${fresh.length > 1 ? 'days' : 'day'}`,
+    `<p class="sub">${fresh.map(item).join('<br>')}</p>`,
     '<button class="ghost" data-act="dismissGo">Got it</button>'
   );
 }
@@ -723,20 +808,22 @@ const moonPhase = p =>
 /**
  * The week as a bar chart, one bar per day at the height of its score, with
  * dashed lines at its green and amber lines (as the daily score). Each day is a button.
- * score(d), what(d) for the spoken label, extra(d) under the date.
+ * score(d), what(d) read out but not shown, extra(d) under the date. The figures
+ * on screen are the button's spoken name too, so voice control can use them.
  */
 function dayStrip(title, score, what, extra, lines) {
   return `<section class="panel week">${sect(title, 'Tap a day')}
     <div class="strip" style="--n:${state.days.length};--line-go:${lines[0]};--line-amber:${lines[1]}">${state.days
       .map(
         (d, i) => `
-    <button class="day ${i === state.sel ? 'on' : ''}" data-act="day" data-i="${i}" aria-pressed="${i === state.sel}"
-      aria-label="${longDate(d.d0)}, score ${score(d)} of 100, ${what(d)}">
-      <span class="plot" aria-hidden="true"><span class="sc num" style="color:${light(score(d), lines)}">${score(d)}</span>
-        <span class="bar" style="--s:${score(d)};--c:${light(score(d), lines)}"></span></span>
+    <button class="day ${i === state.sel ? 'on' : ''}" data-act="day" data-i="${i}" aria-pressed="${i === state.sel}">
+      <span class="plot"><span class="sc num" style="color:${light(score(d), lines)}">${score(d)}</span>
+        <span class="bar" aria-hidden="true" style="--s:${score(d)};--c:${light(score(d), lines)}"></span></span>
+      <span class="vh"> out of 100, </span>
       <span class="dow">${d.d0.toLocaleDateString('en-AU', { weekday: 'short' })}</span>
       <span class="dd num">${d.d0.getDate()}/${d.d0.getMonth() + 1}</span>
       ${extra(d)}
+      <span class="vh">, ${what(d)}</span>
     </button>`
       )
       .join('')}</div>
@@ -778,7 +865,7 @@ function flightPlan(ss, river = false) {
         s => `
       <div class="sess">
         <div class="when"><b class="num">${hhmm(s.a)}–${hhmm(s.b)}</b><i>${s.hrs} h · ${s.tide}</i></div>
-        <div class="what"><div class="t">${s.title}${s.bar >= 2 ? ' <span class="risk">· bar risk</span>' : ''}</div>
+        <div class="what"><div class="t">${s.title}${s.bar >= 2 ? ` <span class="risk ${barKey(s.bar)}">· bar risk</span>` : ''}</div>
           <div class="d">${s.how}</div>
         </div>
       </div>`
@@ -834,8 +921,32 @@ export const VERDICT_COLOUR = {
   'Good river day': 'var(--go)',
   'Worth a fish': 'var(--mid)',
   Steady: 'var(--mid)',
-  Slow: 'var(--no)'
+  Slow: 'var(--no)',
+  'Window closed': 'var(--mute)'
 };
+
+/**
+ * The verdict for a day as it stands at `now`: [word, why]. Once today's last
+ * window has closed the day is no longer a Go, whatever it scored; while
+ * another ramp still has one, the best ramp's own closed window is named.
+ */
+export function dayCall(day, now = new Date()) {
+  const [word, why] = verdict(day.overall, day.river);
+  const best = day.zones[0];
+  if (word === 'River day' || !best.win.length || best.win.some(w => w.b > now)) return [word, why];
+  const last = Math.max(...best.win.map(w => +w.b));
+  const other = day.zones.find(z => z.win.some(w => w.b > now));
+  if (!other)
+    return [
+      'Window closed',
+      `The launch window at ${esc(short(best.z.name))} closed at ${hhmm(new Date(last))}. The score is for the day as a whole.`
+    ];
+  const w = mainWindow(other, now);
+  return [
+    word === 'Go' && lightKey(other.score, LINES.ocean) !== 'g' ? 'Worth a look' : word,
+    `The window at ${esc(short(best.z.name))} has closed. ${esc(short(other.z.name))} has one ${hhmm(w.a)}–${hhmm(w.b)}.`
+  ];
+}
 
 /**
  * The verdict beside the daily score. `kicker` is a list of short phrases that
@@ -870,6 +981,20 @@ function riverVerdict(day) {
           ? 'Neap tides, so less run. Fish the turns and the deeper structure.'
           : 'Steady tides. Plan around the turns and the moon.';
   return [word, why];
+}
+
+/** What moves the river score, beside the call, as the ocean page has the best ramp's figures. */
+function riverReadout(day) {
+  const { turns, majors, windIn } = day.riverInfo;
+  const fig = (name, value, wide = false) =>
+    `<div${wide ? ' class="wide"' : ''}><dt>${name}</dt><dd class="num">${value}</dd></div>`;
+  return `<dl class="readout">
+      ${fig('Tide turns', turns.length ? turns.map(t => (t.hi ? 'High ' : 'Low ') + hhmm(t.t)).join(' · ') : 'None in fishing hours', true)}
+      ${fig('Range', day.range != null ? day.range.toFixed(1) + ' m' : 'no curve')}
+      ${fig('Feeding', majors.length ? majors.map(hhmm).join(' · ') : 'overnight')}
+      ${fig('Wind close in', Math.round(windIn) + ' kn')}
+      ${day.sst != null ? fig('Water', day.sst.toFixed(1) + '°') : ''}
+    </dl>`;
 }
 
 /** The rivers and creeks: tide and moon first, weather only when it matters. */
@@ -924,7 +1049,7 @@ function renderRiver() {
   <div class="deck river">
     <div class="col col-a">
       <section class="panel hero">${dailyScore(day.river, 'Daily score', LINES.river)}
-        ${call([esc(shortDate(day.d0)), esc(est.name)], word, why)}
+        ${call([esc(shortDate(day.d0)), esc(est.name)], word, why, riverReadout(day))}
       </section>
       ${dayStrip(
         '7-day forecast',
@@ -968,25 +1093,56 @@ function renderOcean() {
   if (!state.zsel || !day.zones.some(z => z.z.id === state.zsel)) state.zsel = day.zones[0].z.id;
   const zone = day.zones.find(z => z.z.id === state.zsel);
   const best = day.zones[0];
-  const [word, why] = verdict(day.overall, day.river);
+  const now = new Date();
+  const [word, why] = dayCall(day, now);
   const ss = sessions(day, zone),
     ln = launchNotes(zone, cfg);
   const bom = BOM_ZONES[zone.z.bom];
 
-  // the best ramp's figures for the day, beside the call: the hero's empty half
-  // was the best spot on the screen. The ramp is only coloured when it is a go
+  // the best ramp's figures beside the call: the hero's empty half was the best
+  // spot on the screen. They cover the launch window, like the panel's: the
+  // whole day's 21 kn gust beside a GO reads as a contradiction. The ramp is only coloured when it is a go
   // or a maybe; on a no-go day a red "best ramp" would read as "launch here".
   const rampKey = lightKey(best.score, LINES.ocean);
+  const { w, hrs } = figureHours(day, best, now);
+  const lo = k => Math.min(...hrs.map(h => h[k])),
+    hi = k => Math.max(...hrs.map(h => h[k]));
+  const periods = hrs.map(h => h.period).filter(v => v != null);
+  const dir = dirOf(
+    circularMean(
+      hrs.map(h => h.wdir),
+      hrs.map(h => h.wind)
+    )
+  );
+  const times = x => hhmm(x.a) + '–' + hhmm(x.b);
+  const others = best.win.filter(x => x !== w);
+  const fig = (name, value) => `<div><dt>${name}</dt><dd class="num">${value}</dd></div>`;
+  const barC = barKey(best.barMax) === 'no' ? 'r' : 'a';
   const readout = `<dl class="readout">
       <div class="wide"><dt>Best ramp</dt><dd${rampKey !== 'r' ? ` class="${rampKey}"` : ''}>${esc(short(best.z.name))}</dd></div>
-      <div><dt>Swell</dt><dd class="num">${span(best.swell, best.swellMax)} m${best.period ? ` · ${Math.round(best.period)} s` : ''}</dd></div>
-      <div><dt>Wind</dt><dd class="num">${span(best.wind, best.windMax, 0)} kn ${dirOf(best.wdir)}</dd></div>
-      <div><dt>Gusts</dt><dd class="num">${Math.round(best.gust)} kn</dd></div>
-      <div><dt>Close in</dt><dd class="num">${best.swellIn.toFixed(1)} m</dd></div>
-      <div><dt>At 20 km</dt><dd class="num">${best.swell20.toFixed(1)} m</dd></div>
-      ${best.swellChkMax - best.swellMax >= 0.05 ? `<div><dt>Counts as</dt><dd class="num">${best.swellChkMax.toFixed(1)} m</dd></div>` : ''}
-      ${best.chop >= 0.3 ? `<div><dt>Chop</dt><dd class="num">${best.chop.toFixed(1)} m</dd></div>` : ''}
-      ${best.barMax >= 2 ? '<div class="wide"><dt>Bar</dt><dd class="r">Wind against tide</dd></div>' : ''}
+      <div${w && !others.length && w.b > now ? '' : ' class="wide"'}><dt>${w ? 'Window' : 'Figures for'}</dt><dd class="num">${
+        w
+          ? times(w) +
+            (w.b <= now ? ' (closed)' : '') +
+            (others.length ? ` <span class="also">also ${others.map(times).join(', ')}</span>` : '')
+          : 'the whole day, no window'
+      }</dd></div>
+      ${
+        best.noSwell
+          ? fig('Swell', 'no data')
+          : fig(
+              'Swell',
+              span(lo('swell'), hi('swell')) +
+                ' m' +
+                (periods.length ? ` · ${Math.round(Math.min(...periods))} s` : '')
+            )
+      }
+      ${fig('Wind', span(lo('wind'), hi('wind'), 0) + ' kn ' + dir)}
+      ${fig('Gusts', 'to ' + Math.round(hi('gust')) + ' kn')}
+      ${best.noSwell ? '' : fig('Close in', hi('swellIn').toFixed(1) + ' m') + fig('At 20 km', hi('swell20').toFixed(1) + ' m')}
+      ${!best.noSwell && hi('swellChk') - hi('swell') >= 0.05 ? fig('Counts as', hi('swellChk').toFixed(1) + ' m') : ''}
+      ${!best.noSwell && hi('chop') >= 0.3 ? fig('Chop', hi('chop').toFixed(1) + ' m') : ''}
+      ${best.barMax >= 2 ? `<div class="wide"><dt>Bar</dt><dd class="${barC} num">Wind against tide ${barTimes(best, 2)}</dd></div>` : ''}
     </dl>`;
 
   return `${banners(day)}${freshGoBanner()}
@@ -997,7 +1153,7 @@ function renderOcean() {
         ['Bite', day.bite, LINES.bite]
       ])}
         ${call(
-          ["Flight director's call", esc(shortDate(day.d0))],
+          [state.demo ? 'Sample, not a real call' : "Flight director's call", esc(shortDate(day.d0))],
           word,
           why + (day.caps.length ? ' Capped: ' + esc(day.caps.join('; ')) + '.' : ''),
           readout
@@ -1007,7 +1163,9 @@ function renderOcean() {
         '7-day forecast',
         d => d.overall,
         d => `${d.zones[0].goodHrs} hours inside your limits`,
-        d => windowTrack(d) + `<span class="odds num">${d.prob != null ? d.prob + '%' : '&nbsp;'}</span>`,
+        d =>
+          windowTrack(d) +
+          `<span class="odds num">${d.prob != null ? d.prob + '%<span class="vh"> chance of a window</span>' : '&nbsp;'}</span>`,
         LINES.ocean
       )}
     </div>
@@ -1064,7 +1222,6 @@ function renderOcean() {
     ${notes(barCard(zone), closuresCard(day, zone))}
 
     <div class="grid">
-  <div class="gstack">
   <section class="cond">
     ${sect('Conditions', '10–20 km off ' + esc(short(zone.z.name)))}
     <div class="panel chartwrap">${condChart(zone, cfg)}
@@ -1072,22 +1229,22 @@ function renderOcean() {
         <span><i class="ln sw"></i>Swell</span>
         <span><i class="ln wd"></i>Wind</span>
         <span><i class="ln gu"></i>Gusts</span>
+        ${limitKey(cfg)}
         <span><i class="bx ok"></i>In limits</span>
         <span><i class="bx st"></i>Storm</span>
       </div>
-      <p class="sub">Swell is the figure checked against your limit (weighted for period, never less than
-      the forecast height) and read on the left scale, wind and gusts on the
-      right. Dashed lines are your limits; green shading marks every hour that clears all three,
-      white hatching any hour with a storm forecast. Figures are the worst of the 10, 15 and 20 km
-      points on the bearing you run out on —
-      ${zone.period ? `period today is around ${Math.round(zone.period)} seconds, ${seaWord(zone.period)}` : 'period data is missing today'}.</p>
+      <p class="sub">${zone.period ? `Swell period is around ${Math.round(zone.period)} seconds: ${seaWord(zone.period)}` : 'Swell period is missing for this day'}.</p>
+      <details data-key="cond"><summary><span>How to read this chart</span></summary>
+        <p class="sub">Swell is the figure checked against your limit (weighted for period, never less than
+        the forecast height) and reads on the left scale; wind and gusts read on the right. Dotted lines are
+        your limits, with their figures in the margins. Green shading marks every hour that clears all three,
+        and white hatching any hour with a storm forecast. Figures are the worst of the 10, 15 and 20 km
+        points on the bearing you run out on.</p>
+      </details>
     </div>
   </section>
 
   ${tideSection(day)}
-  </div>
-
-  <div class="gmain">
   ${flightPlan(ss)}
   ${whatsBiting(day, zone)}
 
@@ -1127,45 +1284,93 @@ function renderOcean() {
       </details>
     </div>
   </section>
-  </div>
     </div>
     <footer>
+      <p>Scores are a filter, not a forecast: the skipper's call is the only one that counts.</p>
+      <details data-key="about"><summary><span>About the forecast</span></summary><p>
       Forecasts from Open-Meteo: wind from its best-match model with ECMWF IFS 9 km, NOAA GFS and DWD ICON as
       cross-checks; swell from its best-match wave model with ECMWF WAM, NOAA GFS-Wave and Météo-France as
       cross-checks; probability from the ECMWF and NOAA ensembles. Each ramp is sampled at 2, 10, 15 and 20 km
       offshore along its run-out bearing and scored on the worst of the outer three. Sun and moon are computed
-      on the device. Version ${APP_VERSION}. Scores are a filter, not a forecast — the skipper's call is the only one that counts.
-      <br><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0).
+      on the device.</p></details>
+      <p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0).
       Coastline from <a href="https://www.soest.hawaii.edu/pwessel/gshhg/" target="_blank" rel="noopener">GSHHG</a> (Wessel and Smith, LGPL).
+      Version ${APP_VERSION}.</p>
     </footer>
   </div>`;
 }
 
+/** "Thu 17 Dec", with the year when it isn't this one. */
+const logDate = ds => {
+  const d = localDate(ds);
+  return shortDate(d) + (d.getFullYear() === new Date().getFullYear() ? '' : ' ' + d.getFullYear());
+};
+const rampName = id => (ZONES.find(z => z.id === id) || { name: id }).name;
+
+/** The date picker's month: a day opens in place, and none after today can be picked. */
+function calendar(ym, picked, today) {
+  const first = localDate(ym + '-01');
+  const lead = (first.getDay() + 6) % 7; // Monday first
+  const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const cells = Array.from({ length: lead }, () => '<span class="cal-c blank"></span>');
+  for (let k = 1; k <= n; k++) {
+    const ds = ym + '-' + pad(k);
+    cells.push(
+      `<button class="cal-c pick ${ds === picked ? 'on' : ''}" data-act="logDate" data-id="${ds}" aria-pressed="${ds === picked}" ${ds > today ? 'disabled' : ''}><span class="num">${k}</span><span class="vh"> ${monthName(ym)}${ds === today ? ', today' : ''}</span></button>`
+    );
+  }
+  return `<div class="hnav">
+      <button class="ghost" data-act="logMonth" data-i="-1" aria-label="Earlier month">‹</button>
+      <b class="cal-m num" aria-live="polite">${monthName(ym)}</b>
+      <button class="ghost" data-act="logMonth" data-i="1" ${ym >= today.slice(0, 7) ? 'disabled' : ''} aria-label="Later month">›</button>
+    </div>
+    <div class="cal-g">
+      ${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span class="cal-h" aria-hidden="true">${x}</span>`).join('')}
+      ${cells.join('')}
+    </div>`;
+}
+
 function renderLog() {
   const today = isoDay(new Date());
-  const d = state.logDraft || {
-    date: today,
-    ramp: state.zsel || ZONES[0].id,
-    picked: [],
-    rating: 2,
-    notes: ''
-  };
+  const d = state.logDraft || emptyLog();
   // this month's species first, ocean then rivers, then the rest of the year's
   const mo = new Date().getMonth();
   const year = [SEASON, RIVER_SEASON].flatMap(t => Object.values(t).flatMap(m => m.sp));
   const allSpecies = [...new Set([...SEASON[mo].sp, ...RIVER_SEASON[mo].sp, ...year])];
   const pat = patterns(state.log);
   const cap = k => k.charAt(0).toUpperCase() + k.slice(1);
-  const rampName = id => (ZONES.find(z => z.id === id) || { name: id }).name;
+  const pick = state.logPick;
+  const saidAt = at =>
+    state.logMsg && state.logMsg.at === at
+      ? `<p class="said ${state.logMsg.kind}">${esc(state.logMsg.text)}</p>`
+      : '';
   return `<div class="pages">
   <section>
-    ${sect('Log a session', state.log.length + (state.log.length === 1 ? ' session' : ' sessions'))}
+    ${sect('Log a session')}
     <div class="panel bracket stack">
       <div class="form">
-        <div><label for="ld">Date</label><input id="ld" type="date" max="${today}" value="${esc(d.date)}"></div>
-        <div><label for="lr">Ramp</label><select id="lr">${ZONES.map(
-          z => `<option value="${z.id}" ${z.id === d.ramp ? 'selected' : ''}>${esc(z.name)}</option>`
-        ).join('')}</select></div>
+        <div class="${pick === 'date' ? 'wide' : ''}">${pickBox({
+          id: 'lpick-date',
+          act: 'logPick',
+          arg: 'date',
+          label: 'Date',
+          value: `<span class="num">${logDate(d.date)}</span>`,
+          open: pick === 'date',
+          list: `<div class="hpick-list cal-pick" id="lpick-date" role="group" aria-label="Pick the date">${calendar(state.logCal || d.date.slice(0, 7), d.date, today)}</div>`
+        })}</div>
+        <div class="${pick === 'ramp' ? 'wide' : ''}">${pickBox({
+          id: 'lpick-ramp',
+          act: 'logPick',
+          arg: 'ramp',
+          label: 'Ramp',
+          value: esc(rampName(d.ramp)),
+          open: pick === 'ramp',
+          list: `<div class="hpick-list" id="lpick-ramp" role="group" aria-label="Ramps">${ZONES.filter(
+            z => z.id !== d.ramp
+          )
+            .map(z => `<button data-act="logRamp" data-z="${z.id}">${esc(z.name)}</button>`)
+            .join('')}</div>`
+        })}</div>
         <div class="wide"><span class="lab" id="lcaught">What you caught</span>
           <div class="chips" role="group" aria-labelledby="lcaught">${allSpecies
             .map(
@@ -1178,14 +1383,17 @@ function renderLog() {
             (r, i) =>
               `<button data-act="rate" data-rating="${i}" class="${i === d.rating ? 'on' : ''}" aria-pressed="${i === d.rating}">${r}</button>`
           ).join('')}</div></div>
-        <div class="wide"><label for="lnotes">Notes</label><input id="lnotes" value="${esc(d.notes)}" placeholder="Last of the run-out, 3in paddle tail"></div>
-        <div class="wide"><button class="save solid wide" data-act="addLog">Save session</button></div>
+        <div class="wide"><label for="lnotes">Notes</label><input id="lnotes" maxlength="500" value="${esc(d.notes)}" placeholder="Last of the run-out, 3in paddle tail"></div>
+        <div class="wide"><button class="save solid wide" data-act="addLog">Save session</button>
+          ${saidAt('form')}
+          ${state.logDraft ? '<button class="ghost wide" data-act="logClear">Clear the form</button>' : ''}</div>
       </div>
       <p class="sub">Conditions are stamped on the entry automatically for today and the
-      two days before — tide phase, moon, wind and swell. Older sessions get the moon only.</p>
+      two days before: tide phase, moon, wind and swell. Older sessions get the moon only.</p>
     </div>
   </section>
 
+    <div class="col">
     ${
       pat
         ? `<section>${sect('What your log says', 'average out of 3')}
@@ -1217,33 +1425,54 @@ function renderLog() {
           : ''
       }
       <p class="sub">Each row is the average rating, then the number of sessions. Once a pattern has enough sessions
-      behind it, it nudges the bite score by a few points either way. It never touches the safety side — wind,
+      behind it, it nudges the bite score by a few points either way. It never touches the safety side: wind,
       swell and bar calls stay as they are.</p>
     </div></section>`
         : `<section>${sect('What your log says')}<div class="panel"><p class="sub">Log four or more sessions and this turns into your own pattern
-      summary — which tide, moon and ramp actually produce for you.</p></div></section>`
+      summary: which tide, moon and ramp actually produce for you.</p></div></section>`
     }
+    <section>${sect('Backup')}
+    <div class="panel stack backup">
+      <p class="sub">Your log is kept on this phone only. Clearing Chrome's site data or losing the phone loses it,
+      so save a backup now and then. Restoring adds back any sessions that are missing and never removes one.</p>
+      <div class="two">
+        <button class="save" data-act="logBackup" ${state.log.length ? '' : 'disabled'}>Back up</button>
+        <button class="save" data-act="logRestore">Restore</button>
+      </div>
+      ${saidAt('backup')}
+    </div></section>
+    </div>
 
-    ${
-      state.log.length
-        ? `<section class="span">${sect('Your sessions', state.log.length + (state.log.length === 1 ? ' session' : ' sessions'))}
-    <div class="panel list">${state.log
-      .slice()
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 40)
-      .map(e => logRow(e))
-      .join('')}</div></section>`
-        : ''
-    }
+    <section class="span">${sect('Your sessions', state.log.length + (state.log.length === 1 ? ' session' : ' sessions'))}
+    ${logList()}</section>
   </div>`;
+}
+
+/** The sessions, newest first, with a just-deleted one's Undo sitting where it was. */
+function logList() {
+  const { undo, logShown } = state;
+  const all = state.log.slice();
+  if (undo) all.splice(undo.at, 0, undo.entry);
+  if (!all.length) return '<div class="panel"><p class="sub">Nothing logged yet.</p></div>';
+  const left = all.length - logShown;
+  return `<div class="panel list">${all
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, logShown)
+    .map(e =>
+      undo && e === undo.entry
+        ? `<div class="entry gone"><span>Session deleted.</span><button class="ghost" data-act="undoDel">Undo</button></div>`
+        : logRow(e)
+    )
+    .join(
+      ''
+    )}</div>${left > 0 ? `<button class="save wide more" data-act="logMore">Show ${Math.min(left, 40)} more</button>` : ''}`;
 }
 
 /** One catch-log entry, with its stamped conditions; `del` adds its Delete button. */
 function logRow(e, del = true) {
-  const rampName = id => (ZONES.find(z => z.id === id) || { name: id }).name;
   return `
       <div class="entry" style="--c:${light((e.rating / 3) * 100)}">
-        <div class="h"><b class="num">${esc(e.date)}</b>
+        <div class="h"><b class="num">${esc(logDate(e.date))}</b>
           <span class="r">${RATINGS[e.rating] || ''}</span>
           <span class="where">${esc(rampName(e.ramp))}</span></div>
         ${e.species ? `<div class="sp-l">${esc(e.species)}</div>` : ''}
@@ -1260,7 +1489,7 @@ function logRow(e, del = true) {
         ]
           .filter(Boolean)
           .join(' · ')}</div>
-        ${del ? `<button data-act="delLog" data-id="${esc(e.id)}" class="del">Delete</button>` : ''}
+        ${del ? `<button data-act="delLog" data-id="${esc(e.id)}" class="del">Delete<span class="vh"> the ${esc(logDate(e.date))} session</span></button>` : ''}
       </div>`;
 }
 
@@ -1392,9 +1621,9 @@ function periodHead(t, rampId, label) {
  * Drawn like the forecast's hourly chart.
  */
 function daysChart(list, rampId, tick) {
-  const W = 420,
+  const W = 340,
     H = 170,
-    P = 24;
+    P = 30;
   const n = list.length;
   const x = i => P + ((W - P * 2) * (i + 0.5)) / n;
   const bw = (W - P * 2) / n;
@@ -1426,20 +1655,16 @@ function daysChart(list, rampId, tick) {
       g && n <= 7 ? `<circle cx="${x(i)}" cy="${sy(g.swellMax / 100)}" r="2.6" fill="var(--sky)"/>` : ''
     )
     .join('');
-  const txt = (xx, y, anchor, colour, s) =>
-    `<text x="${xx}" y="${y}" text-anchor="${anchor}" font-size="10.5" fill="${colour}" font-family="Space Grotesk,sans-serif">${s}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Swell, wind and gusts each day">
    <rect x="${P}" y="8" width="${W - P * 2}" height="${H - 24}" fill="rgba(0,0,0,.22)"/>
    ${bands}
-   ${txt(P + 3, 22, 'start', 'var(--sky)', maxS.toFixed(1) + ' m')}${txt(W - P - 3, 22, 'end', 'var(--mid)', Math.round(maxW) + ' kn')}
-   <line x1="${P}" x2="${W - P}" y1="${sy(DEFAULTS.maxSwell)}" y2="${sy(DEFAULTS.maxSwell)}" stroke="var(--sky)" stroke-opacity=".5" stroke-dasharray="2 4"/>
-   <line x1="${P}" x2="${W - P}" y1="${wy(DEFAULTS.maxWind)}" y2="${wy(DEFAULTS.maxWind)}" stroke="var(--mid)" stroke-opacity=".5" stroke-dasharray="2 4"/>
-   ${txt(P - 3, sy(DEFAULTS.maxSwell) + 4, 'end', 'var(--sky)', DEFAULTS.maxSwell)}${txt(W - P + 3, wy(DEFAULTS.maxWind) + 4, 'start', 'var(--mid)', DEFAULTS.maxWind)}
+   ${chartText(P + 3, 21, 'start', 'var(--sky)', maxS.toFixed(1) + ' m')}${chartText(W - P - 3, 21, 'end', 'var(--mid)', Math.round(maxW) + ' kn')}
+   ${limitLines(W, P, sy, wy, DEFAULTS)}
    <path d="${line(g => g.gust, wy)}" fill="none" stroke="var(--no)" stroke-width="1.4" stroke-dasharray="4 3" opacity=".75"/>
    <path d="${line(g => g.wind, wy)}" fill="none" stroke="var(--mid)" stroke-width="2"/>
    <path d="${line(g => g.swellMax / 100, sy)}" fill="none" stroke="var(--sky)" stroke-width="2.4"/>
    ${dots}
-   ${list.map(({ ds }, i) => (tick(ds, i) ? txt(x(i), H - 2, 'middle', '#95b8cd', tick(ds, i)) : '')).join('')}
+   ${list.map(({ ds }, i) => (tick(ds, i) ? chartText(x(i), H - 3, 'middle', '#95b8cd', tick(ds, i)) : '')).join('')}
   </svg>`;
 }
 
@@ -1448,7 +1673,7 @@ const DAYS_KEY = `<div class="legend key">
     <span><i class="ln sw"></i>Highest swell</span>
     <span><i class="ln wd"></i>Average wind</span>
     <span><i class="ln gu"></i>Strongest gust</span>
-    <span><i class="ln lim"></i>Limits (${DEFAULTS.maxSwell} m, ${DEFAULTS.maxWind} kn)</span>
+    ${limitKey(DEFAULTS)}
     <span><i class="bx ok"></i>Had a window</span>
   </div>`;
 
@@ -1505,6 +1730,7 @@ function histDay(d, rampId) {
           <span><i class="ln sw"></i>Swell</span>
           <span><i class="ln wd"></i>Wind</span>
           <span><i class="ln gu"></i>Gusts</span>
+          ${limitKey(DEFAULTS)}
           <span><i class="bx ok"></i>In limits</span>
           <span><i class="bx st"></i>Storm</span>
         </div>`
@@ -1572,12 +1798,13 @@ function histWeek(from, rampId, logged) {
         if (!d)
           return `<span class="day none"><span class="plot"></span><span class="dow">${dow(ds)}</span><span class="dd num">${dd.getDate()}/${dd.getMonth() + 1}</span></span>`;
         const s = scoreOf(d, rampId);
-        return `<button class="day" data-act="histDay" data-id="${ds}" aria-label="${longDate(dd)}, score ${s} of 100${logged.has(ds) ? ', session logged' : ''}">
-          <span class="plot" aria-hidden="true"><span class="sc num" style="color:${light(s, LINES.ocean)}">${s}</span>
-            <span class="bar" style="--s:${s};--c:${light(s, LINES.ocean)}"></span></span>
+        return `<button class="day" data-act="histDay" data-id="${ds}">
+          <span class="plot"><span class="sc num" style="color:${light(s, LINES.ocean)}">${s}</span>
+            <span class="bar" aria-hidden="true" style="--s:${s};--c:${light(s, LINES.ocean)}"></span></span>
+          <span class="vh"> out of 100, </span>
           <span class="dow">${dow(ds)}</span>
           <span class="dd num">${dd.getDate()}/${dd.getMonth() + 1}</span>
-          ${logged.has(ds) ? LOGGED : ''}
+          ${logged.has(ds) ? LOGGED + '<span class="vh">, session logged</span>' : ''}
         </button>`;
       })
       .join('')}</div>
@@ -1605,9 +1832,8 @@ function histMonth(ym, rampId, logged) {
         `<span class="cal-c ${ds > h.last ? 'future' : 'none'}"><span class="cal-d num">${k + 1}</span></span>`
       );
     const s = scoreOf(d, rampId);
-    cells.push(`<button class="cal-c" style="--c:${light(s, LINES.ocean)}" data-act="histDay" data-id="${ds}"
-      aria-label="${longDate(d.d0)}, score ${s}${logged.has(ds) ? ', session logged' : ''}">
-      <span class="cal-d num">${k + 1}</span><b class="num">${s}</b>${logged.has(ds) ? LOGGED : ''}</button>`);
+    cells.push(`<button class="cal-c" style="--c:${light(s, LINES.ocean)}" data-act="histDay" data-id="${ds}">
+      <span class="cal-d num">${k + 1}</span><span class="vh"> ${monthName(ym)}, score </span><b class="num">${s}</b>${logged.has(ds) ? LOGGED + '<span class="vh">, session logged</span>' : ''}</button>`);
   });
   return `<div class="hcol"><section class="panel cal" style="order:2">
     <div class="cal-g">
@@ -1659,9 +1885,8 @@ function histYear(year, rampId) {
     <div class="ytiles">${months
       .map(m => {
         if (!m.n) return `<span class="ytile none"><span class="caps">${mon(m.ym)}</span></span>`;
-        return `<button class="ytile" style="--c:${light(m.avg, LINES.ocean)}" data-act="histMonth" data-id="${m.ym}"
-          aria-label="${monthName(m.ym)}: average ${m.avg}, ${m.go} go days of ${m.n}">
-          <span class="caps">${mon(m.ym)}</span>
+        return `<button class="ytile" style="--c:${light(m.avg, LINES.ocean)}" data-act="histMonth" data-id="${m.ym}">
+          <span class="caps">${mon(m.ym)}</span><span class="vh"> ${year}: </span>
           <b class="num">${m.go}</b><span class="yk">go days · avg ${m.avg}</span>
         </button>`;
       })
@@ -1705,28 +1930,36 @@ export function histStep(view, ds, n, first, last) {
 }
 
 /**
- * The ramp picker: a box naming the ramp shown that opens in place to list
- * the others, and closes once one is picked. Built in the app's own style,
- * rather than a <select>, which a phone shows as its own pop-up.
+ * A box naming what is picked that opens in place to show the choices, and
+ * closes once one is made. Built in the app's own style, rather than a
+ * <select> or a date field, which a phone shows as its own pop-up.
  */
-function rampPicker(rampId, open) {
-  const name = id => (id ? esc((ZONES.find(z => z.id === id) || { name: id }).name) : 'Best ramp each day');
+function pickBox({ id, act, arg, label, value, open, list }) {
   return `<div class="hpick ${open ? 'open' : ''}">
-    <button class="hpick-box" data-act="histPick" aria-expanded="${!!open}" aria-controls="hpick-list">
-      <span class="hpick-k">Ramp</span><span class="hpick-v">${name(rampId)}</span><i class="hpick-c" aria-hidden="true"></i>
+    <button class="hpick-box" data-act="${act}"${arg ? ` data-id="${arg}"` : ''} aria-expanded="${!!open}" aria-controls="${id}">
+      <span class="hpick-k">${label}</span><span class="hpick-v">${value}</span><i class="hpick-c" aria-hidden="true"></i>
     </button>
-    ${
-      open
-        ? `<div class="hpick-list" id="hpick-list" role="group" aria-label="Ramps">${[
-            '',
-            ...ZONES.map(z => z.id)
-          ]
-            .filter(id => id !== (rampId || ''))
-            .map(id => `<button data-act="histRamp" data-z="${id}" data-i="pick">${name(id)}</button>`)
-            .join('')}</div>`
-        : ''
-    }
+    ${open ? list : ''}
   </div>`;
+}
+
+/** The Flight log's ramp picker: a ramp, or the best one each day. */
+function rampPicker(rampId, open) {
+  const name = id => (id ? esc(rampName(id)) : 'Best ramp each day');
+  return pickBox({
+    id: 'hpick-list',
+    act: 'histPick',
+    label: 'Ramp',
+    value: name(rampId),
+    open,
+    list: `<div class="hpick-list" id="hpick-list" role="group" aria-label="Ramps">${[
+      '',
+      ...ZONES.map(z => z.id)
+    ]
+      .filter(id => id !== (rampId || ''))
+      .map(id => `<button data-act="histRamp" data-z="${id}" data-i="pick">${name(id)}</button>`)
+      .join('')}</div>`
+  });
 }
 
 function renderHistory() {
@@ -1811,6 +2044,11 @@ export function render() {
     active && app.contains && app.contains(active) && active.matches && active.matches(':focus-visible')
       ? controlKey(active)
       : null;
+  // a field being typed in keeps its text, its cursor and the phone's keyboard
+  const typing =
+    active && active.id && active.tagName === 'INPUT' && app.contains && app.contains(active)
+      ? { id: active.id, value: active.value, at: active.type === 'text' ? active.selectionStart : null }
+      : null;
   const body = state.tab === 'plan' ? renderPlan() : state.tab === 'history' ? renderHistory() : renderLog();
   app.innerHTML = tabs() + `<div class="view view-${state.tab}">${body}</div>`;
   open.forEach(k => {
@@ -1821,6 +2059,96 @@ export function render() {
     const el = app.querySelector(focusKey);
     if (el) el.focus({ preventScroll: true });
   }
+  const field = typing && $(typing.id);
+  if (field) {
+    field.value = typing.value;
+    field.focus({ preventScroll: true });
+    if (typing.at != null) field.setSelectionRange(typing.at, typing.at);
+  }
+}
+
+/** Tell a screen reader what just happened. The line sits outside #app, which every render replaces. */
+function announce(text) {
+  const el = $('live');
+  if (el) el.textContent = text;
+}
+
+/* ── The phone's Back button ────────────────────────────────────────────── */
+
+/**
+ * The Forecast is the bottom of the pile, so Back from the Flight log or the
+ * Catch log comes here before it leaves the app. Moving between those two
+ * swaps the top of the pile; opening a month or a day in the Flight log adds
+ * to it, so Back returns to the month or year it was opened from.
+ */
+let depth = 0;
+let homing = false; // the next popstate is our own jump back to the Forecast
+
+function stamp(how, y = 0) {
+  try {
+    const { view: hv, ds: hds } = state.hist;
+    window.history[how]({ fc: 1, depth, tab: state.tab, hv, hds, y }, '');
+    return true;
+  } catch (e) {
+    return false; // no history to write to: Back just leaves the app, as it used to
+  }
+}
+
+/** Make a move the Back button should know about: `push` adds to the pile, otherwise its top is swapped. */
+function move(push, change) {
+  if (push) stamp('replaceState', window.scrollY || 0); // where to scroll to on the way back
+  change();
+  if (!push) return stamp('replaceState');
+  depth++;
+  if (!stamp('pushState')) depth--;
+}
+
+/** Show the Forecast tab, dropping whatever was opened on top of it. */
+function goHome() {
+  state.tab = 'plan';
+  if (!depth) return;
+  homing = true;
+  window.history.go(-depth);
+  depth = 0;
+}
+
+/** At start-up. A reload, or Android bringing the app back, returns to the tab that was open. */
+export function startRoute() {
+  const h = window.history;
+  if (!h) return;
+  if ('scrollRestoration' in h) h.scrollRestoration = 'manual';
+  if (h.state && h.state.fc) showRoute(h.state);
+  else stamp('replaceState');
+}
+
+function showRoute(s) {
+  depth = s.depth || 0;
+  state.tab = ['plan', 'history', 'log'].includes(s.tab) ? s.tab : 'plan';
+  if (HVIEWS.some(([k]) => k === s.hv)) state.hist.view = s.hv;
+  if (s.hds) state.hist.ds = s.hds;
+  state.hist.pickOpen = false;
+  state.logPick = null;
+}
+
+export function onBack(ev) {
+  const s = ev.state;
+  if (!s || !s.fc) return;
+  if (homing) {
+    homing = false;
+    depth = s.depth || 0;
+    return;
+  }
+  showRoute(s);
+  render();
+  window.scrollTo(0, s.y || 0);
+}
+
+/** Close whichever picker is open: a tap elsewhere, or Escape. True if there was one. */
+export function closePickers() {
+  const was = state.hist.pickOpen || !!state.logPick;
+  state.hist.pickOpen = false;
+  state.logPick = null;
+  return was;
 }
 
 /**
@@ -1832,8 +2160,11 @@ export function selectDay(ds, ocean = false) {
   if (i < 0) return false;
   state.sel = i;
   state.zsel = null;
-  state.tab = 'plan';
-  if (ocean) state.view = 'ocean';
+  // a refresh picks the day again too, and must not pull the user off the Catch log
+  if (ocean) {
+    goHome();
+    state.view = 'ocean';
+  }
   render();
   return true;
 }
@@ -1853,18 +2184,39 @@ const scrollTop = () =>
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
   });
 
-function formValues() {
-  const g = id => {
-    const n = $(id);
-    return n ? n.value : '';
-  };
-  return { date: g('ld'), ramp: g('lr'), notes: g('lnotes') };
+const emptyLog = () => ({
+  date: isoDay(new Date()),
+  ramp: state.zsel || ZONES[0].id,
+  picked: [],
+  rating: 2,
+  notes: ''
+});
+
+/** The log form as it stands: notes from the page, the rest from the draft. */
+function draftNow() {
+  const n = $('lnotes');
+  const d = state.logDraft || emptyLog();
+  return n ? { ...d, notes: n.value } : d;
 }
 
-/** The log form as it stands: typed fields from the page, taps from the draft. */
-function draftNow() {
-  const prev = state.logDraft || { picked: [], rating: 2 };
-  return { ...formValues(), picked: prev.picked || [], rating: prev.rating };
+/** Change the form. It is stored each time, so a call, a refresh or a restart can't lose it. */
+export function keepDraft(change = {}) {
+  state.logDraft = { ...draftNow(), ...change };
+  state.logMsg = null;
+  save('draft', state.logDraft);
+}
+
+const say = (at, kind, text) => {
+  state.logMsg = { at, kind, text };
+  announce(text);
+};
+const NO_ROOM = 'This phone would not store it: its storage is full, or blocked for this site.';
+
+/** Swap in a new log, but only if the phone stores it. */
+function storeLog(log) {
+  if (!save('log', log)) return false;
+  state.log = log;
+  return true;
 }
 
 /** Build a catch-log entry, stamped with that day's conditions when we have them. */
@@ -1891,12 +2243,44 @@ export function logEntry(f, rating, built) {
       tide: tidePhaseAt(new Date(+c.day.d0 + 7 * HOUR), c.day.tides),
       wind: Math.round(c.zone.wind),
       windDir: dirOf(c.zone.wdir),
-      swell: +c.zone.swellMax.toFixed(2),
+      swell: c.zone.noSwell ? null : +c.zone.swellMax.toFixed(2), // no forecast isn't a flat sea
       period: c.zone.period,
       range: c.day.range
     });
   }
   return entry;
+}
+
+let restoreInput = null; // held here so the browser can't discard it while the file list is open
+
+/** Add a backup file's sessions to the log, and say what came of it. */
+export function restoreLog(text) {
+  const r = restoreBackup(text, state.log);
+  const n = c => c + (c === 1 ? ' session' : ' sessions');
+  if (!r) say('backup', 'bad', "That file isn't a catch log backup, so nothing was changed.");
+  else if (r.added && !storeLog(r.log)) say('backup', 'bad', 'Not restored. ' + NO_ROOM);
+  else
+    say(
+      'backup',
+      'ok',
+      r.added
+        ? `${n(r.added)} added back.${r.same ? ' The rest were already here.' : ''}`
+        : r.same
+          ? 'Every session in that backup is already here.'
+          : 'That backup has no sessions in it.'
+    );
+  state.undo = null;
+  rebuild();
+}
+
+/** A choice from one of the log form's pickers: it closes, and keyboard focus goes back to its box. */
+function pickFor(el, which, change) {
+  const keys = el.matches && el.matches(':focus-visible');
+  state.logPick = null;
+  keepDraft(change);
+  render();
+  const box = keys && $('app').querySelector(`.hpick-box[data-id="${which}"]`);
+  if (box) box.focus({ preventScroll: true });
 }
 
 export const ACTIONS = {
@@ -1944,7 +2328,10 @@ export const ACTIONS = {
     if (reg.active) reg.active.postMessage('test-alert');
   },
   tab(el) {
-    state.tab = el.dataset.tab;
+    const to = el.dataset.tab;
+    state.undo = state.logMsg = state.logPick = null;
+    if (to === 'plan') goHome();
+    else if (to !== state.tab) move(!depth, () => (state.tab = to));
     // a new day lands each morning: an app left open picks it up on the next visit
     const h = state.hist;
     if (state.tab === 'history' && h.status === 'ready' && Date.now() - h.at > HISTORY_STALE_MS)
@@ -1954,7 +2341,7 @@ export const ACTIONS = {
   },
   view(el) {
     state.view = el.dataset.view === 'river' ? 'river' : 'ocean';
-    state.tab = 'plan';
+    goHome();
     save('view', state.view);
     render();
     scrollTop();
@@ -1965,7 +2352,6 @@ export const ACTIONS = {
     const before = el.getBoundingClientRect && el.getBoundingClientRect().top;
     state.sel = +el.dataset.i;
     state.zsel = null;
-    state.logDraft = null;
     render();
     const now = before != null && $('app').querySelector(`.day[data-i="${state.sel}"]`);
     if (now) window.scrollBy(0, now.getBoundingClientRect().top - before);
@@ -1981,51 +2367,118 @@ export const ACTIONS = {
     rebuild();
   },
   rate(el) {
-    state.logDraft = { ...draftNow(), rating: +el.dataset.rating };
+    keepDraft({ rating: +el.dataset.rating });
     render();
   },
   logSp(el) {
-    const d = draftNow(),
+    const { picked } = draftNow(),
       n = el.dataset.name;
-    d.picked = d.picked.includes(n) ? d.picked.filter(x => x !== n) : d.picked.concat(n);
-    state.logDraft = d;
+    keepDraft({ picked: picked.includes(n) ? picked.filter(x => x !== n) : picked.concat(n) });
+    render();
+  },
+  /** Open or close the form's date or ramp picker. */
+  logPick(el) {
+    const which = el.dataset.id;
+    state.logPick = state.logPick === which ? null : which;
+    state.logCal = null;
+    render();
+  },
+  logMonth(el) {
+    const ym = state.logCal || draftNow().date.slice(0, 7);
+    state.logCal = isoDay(new Date(+ym.slice(0, 4), +ym.slice(5) - 1 + +el.dataset.i, 1)).slice(0, 7);
+    render();
+  },
+  logDate(el) {
+    pickFor(el, 'date', { date: el.dataset.id });
+  },
+  logRamp(el) {
+    pickFor(el, 'ramp', { ramp: el.dataset.z });
+  },
+  logClear() {
+    state.logDraft = state.logMsg = null;
+    forget('draft');
     render();
   },
   addLog() {
     const f = draftNow();
-    if (!f.date) {
-      const n = $('ld');
-      if (n) n.focus();
-      return;
+    const entry = logEntry(f, f.rating, { days: state.days, past: state.past });
+    if (!storeLog(state.log.concat([entry]))) {
+      // the form stays filled in, so nothing typed is lost
+      state.logDraft = f;
+      say('form', 'bad', 'Not saved. ' + NO_ROOM + ' Your session is still in the form.');
+      return render();
     }
-    state.log = state.log.concat([logEntry(f, f.rating, { days: state.days, past: state.past })]);
-    save('log', state.log);
-    state.logDraft = null;
+    state.logDraft = state.undo = null;
+    forget('draft');
+    say('form', 'ok', `Saved: ${logDate(f.date)}, ${short(rampName(f.ramp))}.`);
     rebuild();
   },
   delLog(el) {
-    state.log = state.log.filter(e => e.id !== el.dataset.id);
-    save('log', state.log);
+    const at = state.log.findIndex(e => e.id === el.dataset.id);
+    if (at < 0) return;
+    const entry = state.log[at];
+    if (!storeLog(state.log.filter(e => e !== entry))) {
+      say('backup', 'bad', 'Not deleted. ' + NO_ROOM);
+      return render();
+    }
+    state.undo = { entry, at };
+    announce('Session deleted. Undo is in its place in the list.');
     rebuild();
   },
+  undoDel() {
+    const { entry, at } = state.undo || {};
+    if (!entry) return;
+    const log = state.log.slice();
+    log.splice(at, 0, entry);
+    if (storeLog(log)) {
+      state.undo = null;
+      announce('Session put back.');
+    } else say('backup', 'bad', 'Not put back. ' + NO_ROOM);
+    rebuild();
+  },
+  logMore() {
+    state.logShown += 40;
+    render();
+  },
+  /** The log as a file in the phone's Downloads. */
+  logBackup() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([backupText(state.log)], { type: 'application/json' }));
+    a.download = `fishin-control-catch-log-${isoDay(new Date())}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+    say('backup', 'ok', `Backup made: ${a.download}, in this device's Downloads.`);
+    render();
+  },
+  logRestore() {
+    const f = (restoreInput = document.createElement('input'));
+    f.type = 'file';
+    f.accept = '.json,application/json';
+    f.addEventListener('change', async () => {
+      if (f.files[0]) restoreLog(await f.files[0].text().catch(() => ''));
+    });
+    f.click();
+  },
   histView(el) {
-    state.hist.view = el.dataset.view;
+    move(false, () => (state.hist.view = el.dataset.view));
     render();
   },
   histStep(el) {
     const h = state.hist;
-    h.ds = histStep(h.view, h.ds, +el.dataset.i, h.first, h.last);
+    move(false, () => (h.ds = histStep(h.view, h.ds, +el.dataset.i, h.first, h.last)));
     render();
   },
   histDay(el) {
-    Object.assign(state.hist, { view: 'day', ds: el.dataset.id });
+    move(true, () => Object.assign(state.hist, { view: 'day', ds: el.dataset.id }));
     render();
     scrollTop();
   },
   histMonth(el) {
     const h = state.hist;
-    h.view = 'month';
-    h.ds = histStep('day', el.dataset.id + '-01', 0, h.first, h.last);
+    move(true, () => {
+      h.view = 'month';
+      h.ds = histStep('day', el.dataset.id + '-01', 0, h.first, h.last);
+    });
     render();
     scrollTop();
   },
@@ -2054,10 +2507,7 @@ export const ACTIONS = {
 
 export function onAppClick(ev) {
   const el = ev.target.closest && ev.target.closest('[data-act]');
-  // a tap anywhere outside the open ramp picker closes it
-  if (state.hist.pickOpen && !(ev.target.closest && ev.target.closest('.hpick'))) {
-    state.hist.pickOpen = false;
-    if (!el) render();
-  }
+  // a tap anywhere outside an open picker closes it
+  if (!(ev.target.closest && ev.target.closest('.hpick')) && closePickers() && !el) render();
   if (el && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el, ev);
 }

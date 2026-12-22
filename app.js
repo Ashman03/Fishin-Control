@@ -23,7 +23,12 @@ import {
   countdown,
   tickCountdown,
   selectDay,
-  feedsLine
+  feedsLine,
+  windowEdges,
+  keepDraft,
+  closePickers,
+  startRoute,
+  onBack
 } from './ui.js';
 import { goDays, newlyGo, canAlert, readShared, writeShared } from './alerts.js';
 import { esc, isoDay } from './util.js';
@@ -183,6 +188,15 @@ ACTIONS.retry = () => start();
 /* ── Wiring ─────────────────────────────────────────────────────────────── */
 
 app.addEventListener('click', onAppClick);
+// typed notes are kept as they are typed, so a call or a refresh can't lose them
+app.addEventListener('input', e => {
+  if (e.target.id === 'lnotes') keepDraft();
+});
+window.addEventListener('popstate', onBack);
+// on the whole page: a tap leaves the focus outside #app once it is redrawn
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && closePickers()) render();
+});
 app.addEventListener('keydown', e => {
   // the map pins are SVG <g> elements, so give them Enter / Space like a button
   if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -215,6 +229,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 loadStored();
+startRoute();
 start();
 console.log("%cFishin' Control v" + APP_VERSION, 'color:#7ad3f5;font-weight:700');
 
@@ -272,9 +287,15 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 }
 
 // the launch clock ticks every second while the app is in view; when its
-// target passes (window opens or closes) the whole countdown is rebuilt
+// target passes (window opens or closes) the whole countdown is rebuilt. When
+// one of today's windows opens or closes the page is too, so a Go never
+// outlives its window
+let edges = null;
 setInterval(() => {
   if (document.hidden) return;
+  const n = windowEdges();
+  if (edges != null && n !== edges && state.days.length) render();
+  edges = n;
   const el = document.getElementById('tminus');
   if (el && !tickCountdown(el)) el.outerHTML = countdown();
 }, 1000);

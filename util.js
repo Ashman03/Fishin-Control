@@ -74,6 +74,14 @@ export function circularMean(degrees, weights) {
  */
 export const LINES = { ocean: [75, 42], river: [70, 40], bite: [60, 45] };
 
+/**
+ * A good bite can't lift a day whose launch score is red out of the red: the
+ * day stops just under the amber line. Used by the model, and by history.js on
+ * the days stored before this rule.
+ */
+export const heldByLaunch = (overall, launch) =>
+  launch < LINES.ocean[1] ? Math.min(overall, LINES.ocean[1] - 1) : overall;
+
 /** Traffic-light colour and class key against [green, amber] lines (default 70 / 48: catch-log ratings). */
 export const light = (s, [go, amber] = [70, 48]) =>
   s >= go ? 'var(--go)' : s >= amber ? 'var(--mid)' : 'var(--no)';

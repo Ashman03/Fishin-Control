@@ -23,7 +23,7 @@
  * be compared fairly.
  */
 import { ZONES, DEFAULTS } from './config.js';
-import { localDate, isoDay, pad, mean, LINES, DAY, HOUR } from './util.js';
+import { localDate, isoDay, pad, mean, heldByLaunch, LINES, DAY, HOUR } from './util.js';
 
 export const HISTORY_YEARS = 3;
 export const HISTORY_FORMAT = 1;
@@ -172,6 +172,7 @@ export function readSummary(json) {
     o.bestId = (ZONES[o.best] || ZONES[0]).id;
     // the best ramp's figures, as the day's own
     const b = o.ramps.find(x => x.id === o.bestId);
+    o.overall = heldByLaunch(o.overall, b.score); // days stored before the rule came in
     Object.assign(o, { wind: b.wind, gust: b.gust, swellMax: b.swellMax });
     days.push(o);
   });

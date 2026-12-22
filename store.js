@@ -12,6 +12,7 @@
  */
 import { DEFAULTS, RATINGS } from './config.js';
 import { writeShared } from './alerts.js';
+import { isoDay, localDate } from './util.js';
 
 export const state = {
   cfg: { ...DEFAULTS }, // the user's limits
@@ -23,7 +24,12 @@ export const state = {
   zsel: null, // selected ramp id
   tab: 'plan', // 'plan' | 'history' | 'log'
   view: 'ocean', // Forecast tab: 'ocean' | 'river'
-  logDraft: null, // unsaved log form values, kept across re-renders
+  logDraft: null, // unsaved log form values, kept on the phone until the session is saved
+  logPick: null, // the log form's open picker: 'date' | 'ramp'
+  logCal: null, // the month the date picker shows (YYYY-MM)
+  logMsg: null, // what the last save, backup or restore came to: { at, kind, text }
+  logShown: 40, // how many sessions the list shows
+  undo: null, // the session just deleted, so it can be put back
   demo: false, // true when showing sample data
   loadError: null, // why the live forecast failed, shown on screen
   alerts: { on: false, mode: null }, // go-day alerts: mode is 'background' | 'open' | 'denied' | 'unsupported'
@@ -68,7 +74,7 @@ function migrate(key, payload) {
 }
 
 /** Delete a stored value, under the current name and the old one. */
-function forget(key) {
+export function forget(key) {
   try {
     localStorage.removeItem(PREFIX + key);
     localStorage.removeItem(LEGACY_PREFIX + key);
@@ -141,6 +147,56 @@ export function cleanLogEntry(x, i) {
   };
 }
 
+/** True for a date that exists, as YYYY-MM-DD: 2026-13-45 has the shape of one but isn't. */
+const realDate = ds => /^\d{4}-\d{2}-\d{2}$/.test(ds) && isoDay(localDate(ds)) === ds;
+
+/** Log entries from storage or a backup file: the usable ones, cleaned. */
+export const cleanLog = list =>
+  Array.isArray(list) ? list.filter(x => x && realDate(x.date) && x.ramp).map(cleanLogEntry) : [];
+
+/** The catch log as a backup file's text. */
+export const backupText = (log, now = new Date()) =>
+  JSON.stringify({ app: "Fishin' Control", kind: 'catch log', v: 1, saved: now.toISOString(), log }, null, 1);
+
+/**
+ * A backup file's sessions added to `log`, skipping any already there. Only an
+ * entry with the same id, date and ramp counts as already there: two short
+ * trips on one day can read the same, and dropping one would lose it.
+ * Returns { log, added, same }, or null when the text is not a backup.
+ */
+export function restoreBackup(text, log) {
+  let p = null;
+  try {
+    p = JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+  if (!p || typeof p !== 'object' || !Array.isArray(p.log)) return null;
+  const out = log.slice();
+  let same = 0;
+  for (const e of cleanLog(p.log)) {
+    // old entries were numbered per phone, so another phone's can share an id. It is
+    // filed under a second one made from the session, so restoring twice finds it again
+    const alt = e.id + '-' + e.date + '-' + e.ramp;
+    const twins = out.filter(x => x.id === e.id || x.id === alt);
+    if (twins.some(x => x.date === e.date && x.ramp === e.ramp)) same++;
+    else out.push(twins.length ? { ...e, id: alt } : e);
+  }
+  return { log: out, added: out.length - log.length, same };
+}
+
+/** The unsaved log form, checked; null when there is none. */
+function cleanDraft(d) {
+  if (!d || typeof d !== 'object' || !realDate(d.date)) return null;
+  return {
+    date: d.date,
+    ramp: str(d.ramp, 20),
+    picked: Array.isArray(d.picked) ? d.picked.map(x => str(x, 60)) : [],
+    rating: Math.round(num(d.rating, 0, RATINGS.length - 1, 2)),
+    notes: str(d.notes, 500)
+  };
+}
+
 export function loadStored() {
   const lim = validLimits(read('limits'));
   if (lim) state.cfg = lim;
@@ -148,8 +204,6 @@ export function loadStored() {
   state.view = read('view') === 'river' ? 'river' : 'ocean';
   const a = read('alerts');
   if (a && typeof a === 'object') state.alerts = { on: !!a.on, mode: a.mode || null };
-  const l = read('log');
-  state.log = Array.isArray(l)
-    ? l.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.ramp).map(cleanLogEntry)
-    : [];
+  state.log = cleanLog(read('log'));
+  state.logDraft = cleanDraft(read('draft'));
 }
