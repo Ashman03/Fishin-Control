@@ -27,6 +27,11 @@ import { localDate, isoDay, pad, mean, heldByLaunch, LINES, DAY, HOUR } from './
 
 export const HISTORY_YEARS = 3;
 export const HISTORY_FORMAT = 1;
+/**
+ * Raise this when riverScore() changes, so the stored days are scored again and
+ * the Flight log agrees with the forecast. 2: December 2026, wind counts.
+ */
+export const RIVER_RULE = 2;
 export const HISTORY_BRANCH = 'history-data';
 export const HISTORY_BASE = `https://raw.githubusercontent.com/Ashman03/Fishin-Control/${HISTORY_BRANCH}/`;
 export const summaryUrl = () => HISTORY_BASE + 'summary.json';

@@ -955,11 +955,11 @@ export function dayCall(day, now = new Date()) {
  * read as a verdict on the rivers.
  */
 function call(kicker, word, why, extra = '') {
-  const go = word === 'Go';
+  const go = word === 'Go'; // the only word short enough for the big type on a phone
   return `<div class="call">
       <span class="kick">${kicker.map(k => `<span>${k}</span>`).join('')}</span>
       ${word === 'River day' ? '<span class="pre">Ocean · No go</span>' : ''}
-      <div class="verdict${word.length > 6 ? ' long' : ''}" style="color:${VERDICT_COLOUR[word] || 'var(--paper)'}">${word}${go ? '<small>for launch</small>' : ''}</div>
+      <div class="verdict${go ? '' : ' long'}" style="color:${VERDICT_COLOUR[word] || 'var(--paper)'}">${word}${go ? '<small>for launch</small>' : ''}</div>
       <p class="why">${why}</p>${extra}
     </div>`;
 }
@@ -975,24 +975,26 @@ function riverVerdict(day) {
     ? 'Run-off after heavy rain — dirty water. Fish the clean edges and the holes further up.'
     : ri.windStrong
       ? 'Blowing hard even close in. Tuck into the bends and lee banks.'
-      : day.range != null && day.range > 2.4
-        ? 'Big tides and plenty of water moving — the turns will do the work.'
-        : day.range != null && day.range < 1.4
-          ? 'Neap tides, so less run. Fish the turns and the deeper structure.'
-          : 'Steady tides. Plan around the turns and the moon.';
+      : ri.windFresh
+        ? 'Gusty even close in. Fish the sheltered reaches and the lee banks.'
+        : day.range != null && day.range > 2.4
+          ? 'Big tides and plenty of water moving — the turns will do the work.'
+          : day.range != null && day.range < 1.4
+            ? 'Neap tides, so less run. Fish the turns and the deeper structure.'
+            : 'Steady tides. Plan around the turns and the moon.';
   return [word, why];
 }
 
 /** What moves the river score, beside the call, as the ocean page has the best ramp's figures. */
 function riverReadout(day) {
-  const { turns, majors, windIn } = day.riverInfo;
+  const { turns, majors, windIn, gustIn } = day.riverInfo;
   const fig = (name, value, wide = false) =>
     `<div${wide ? ' class="wide"' : ''}><dt>${name}</dt><dd class="num">${value}</dd></div>`;
   return `<dl class="readout">
       ${fig('Tide turns', turns.length ? turns.map(t => (t.hi ? 'High ' : 'Low ') + hhmm(t.t)).join(' · ') : 'None in fishing hours', true)}
       ${fig('Range', day.range != null ? day.range.toFixed(1) + ' m' : 'no curve')}
       ${fig('Feeding', majors.length ? majors.map(hhmm).join(' · ') : 'overnight')}
-      ${fig('Wind close in', Math.round(windIn) + ' kn')}
+      ${fig('Wind close in', `${Math.round(windIn)} kn, gusts ${Math.round(gustIn)}`)}
       ${day.sst != null ? fig('Water', day.sst.toFixed(1) + '°') : ''}
     </dl>`;
 }
@@ -1041,7 +1043,8 @@ function renderRiver() {
           ? Math.round(ri.rain72) + ' mm in 3 days'
           : ''
     ],
-    ['Wind', ri.windStrong ? 'hold' : 'go', Math.round(ri.windIn) + ' kn close in'],
+    // the gust decides it, so the gust is the figure shown
+    ['Wind', ri.windStrong || ri.windFresh ? 'hold' : 'go', `gusts ${Math.round(ri.gustIn)} kn`],
     ['Rules', closed.length ? 'hold' : 'go', closed.length ? closed.length + ' closed' : 'all open']
   ];
   const [word, why] = riverVerdict(day);
