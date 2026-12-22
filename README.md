@@ -102,8 +102,13 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
   storms still show as a HOLD on the caution and advisory panel at most.
 - **Fishing hours** run from an hour before sunrise to an hour after sunset
   (`fishBeforeSunrise` / `fishAfterSunset` in `TUNING`).
-- **Rivers are scored separately** (`riverScore()`): tide, moon and rain first; wind only
-  when it is strong close in. The Forecast tab switches between Ocean and Rivers.
+- **Rivers are scored separately** (`riverScore()`): tide, moon and rain first, then the
+  strongest gust 2 km out, which takes off 10 points from 21 kn and 20 from 30 kn. The base
+  is low because two tide turns and an overhead moon are worth 15 points on nearly every
+  day. The Forecast tab switches between Ocean and Rivers.
+- **Changing `riverScore()` means scoring the Flight log again.** Raise `RIVER_RULE` in
+  `history.js`; the next History update (about ten minutes, on GitHub) redoes all three
+  years, newest month first.
 - **Never put real fishing marks in the code**: the site is public. (The My marks tab was
   retired for the Flight log; the app deletes any marks list a phone still holds.)
 - **The Flight log is built on GitHub, not on the phone.** `tools/history.js`, run each
@@ -158,7 +163,7 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
 Needs Node 18+ for the tests and tools only; the site itself needs nothing.
 
 ```
-npm test             # 292 tests, no dependencies, clock pinned to Queensland time
+npm test             # 294 tests, no dependencies, clock pinned to Queensland time
 npm run bundle       # dist/fishin-control.html — whole app in one file, for local preview
 npm run lint         # Prettier formatting check (npm run format to fix)
 ```

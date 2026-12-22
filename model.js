@@ -128,9 +128,10 @@ export function windAgainstCurrent(wind, wdir, curKn, curDir) {
 
 /**
  * River and creek score, 0–100. Rivers fish on the tide and the moon, so
- * those lead; wind only counts once it is genuinely strong close in, and a
- * big three-day rain total marks the water as run-off dirty.
- *   c = { range, turns, nf, major, presTrend, rain, rain72, windIn }
+ * those lead; then gusts close in take points off in two steps, more again if
+ * it blows hard all day, and a big three-day rain total marks the water as
+ * run-off dirty.
+ *   c = { range, turns, nf, major, presTrend, rain, rain72, windIn, gustIn }
  *   (nf: distance of the moon phase from new or full, 0–0.25)
  */
 export function riverScore(c) {
@@ -151,9 +152,18 @@ export function riverScore(c) {
   const runoff = c.rain72 >= T.riverRunoffMm;
   if (runoff) s += T.riverRunoff;
   else if (c.rain > 0.5 && c.rain < 12) s += T.riverShower;
-  const windStrong = c.windIn >= T.riverWindStrong;
-  if (windStrong) s += T.riverWindPenalty;
-  return { score: clamp(Math.round(s), 5, 95), runoff, windStrong };
+  const steady = c.windIn >= T.riverWindStrong,
+    strong = c.gustIn >= T.riverGustStrong,
+    fresh = c.gustIn >= T.riverGustFresh;
+  if (steady) s += T.riverWindPenalty;
+  if (strong) s += T.riverGustStrongPenalty;
+  else if (fresh) s += T.riverGustFreshPenalty;
+  return {
+    score: clamp(Math.round(s), 5, 95),
+    runoff,
+    windStrong: steady || strong,
+    windFresh: fresh && !steady && !strong
+  };
 }
 
 /**
@@ -633,7 +643,7 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
       .filter(v => v != null);
     const agree = agreement(from, to);
 
-    // rivers and creeks: tide, moon and rain; wind only when strong
+    // rivers and creeks: tide, moon and rain, then the wind close in
     const inHours = t => t && t >= from && t <= to;
     const nf = fromNewOrFull(moon.phase);
     const turns = tides.filter(t => inHours(t.t));
@@ -642,6 +652,7 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
       .filter(h => h.t >= new Date(+d0 - 2 * DAY) && h.t < d1)
       .reduce((a, h) => a + (h.rain || 0), 0);
     const windIn = mean(daylight.map(h => h.wind));
+    const gustIn = Math.max(0, ...daylight.map(h => h.gust));
     const riverInfo = {
       ...riverScore({
         range,
@@ -651,10 +662,12 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
         presTrend,
         rain,
         rain72,
-        windIn
+        windIn,
+        gustIn
       }),
       rain72,
       windIn,
+      gustIn,
       turns, // tide turns inside the fishing hours
       majors // moon overhead / underfoot inside the fishing hours
     };
