@@ -1536,23 +1536,6 @@ await describe('ui', async () => {
     );
     assert(html.includes('Do not launch on it'));
   });
-  await it('the bar card is marked indicative and links the MSQ tables, not prescriptive timing', () => {
-    state.sel = 0;
-    state.tab = 'plan';
-    state.view = 'ocean';
-    state.zsel = 'elliott';
-    const d = state.days[0];
-    const z = d.zones.find(x => x.z.id === 'elliott');
-    const keep = z.barWin;
-    z.barWin = [{ a: new Date(+d.d0 + 8 * util.HOUR), b: new Date(+d.d0 + 10 * util.HOUR), max: 3 }];
-    ui.render();
-    const html = nodes.app.innerHTML;
-    z.barWin = keep;
-    const card = html.slice(html.indexOf('Bar · '), html.indexOf('Bar · ') + 1200);
-    assert(html.includes('Bar · '), 'no bar card');
-    assert(/Indicative only/.test(card) && /msq\.qld\.gov\.au\/Tides/.test(card), 'not marked or linked');
-    assert(!/Cross before it starts/.test(html), 'still tells you when to cross');
-  });
   await it('the top card shows the swell figure the limit is checked against when it differs', () => {
     const keep = state.raw;
     state.raw = fixture({ wind: 6, gust: 8, swell: 0.5, period: 5, dir: 250 });
@@ -1621,7 +1604,7 @@ await describe('ui', async () => {
       'site tags: ' + site.replace(/<[^>]+>/g, ' ')
     );
     assert(/tag ok">window \d\d:\d\d–12:00/.test(site), 'window tag missing');
-    assert(!/tag bad/.test(site.split('bar risk')[0]), 'a red tag beside a green panel');
+    assert(!/tag bad/.test(site), 'a red tag beside a green panel');
   });
   await it('each ramp links to its own BOM zone', () => {
     state.sel = 0;
@@ -1650,12 +1633,12 @@ await describe('ui', async () => {
     });
     assert(e.wind === null && e.swell === null && e.tide === 'unknown' && e.moon);
   });
-  await it('the caution and advisory panel has nine stations', () => {
+  await it('the caution and advisory panel has eight stations', () => {
     state.tab = 'plan';
     state.sel = 0;
     state.zsel = null;
     ui.render();
-    assert((nodes.app.innerHTML.match(/class="adv-row"/g) || []).length === 9);
+    assert((nodes.app.innerHTML.match(/class="adv-row"/g) || []).length === 8);
     assert(/adv-s (go|hold|nogo)/.test(nodes.app.innerHTML));
   });
   await it('Models station follows the ensemble: 100% of runs is never NO GO', () => {
@@ -1898,7 +1881,7 @@ await describe('ui', async () => {
       'four screws'
     );
     assert(/<h2 class="sect">Caution and advisory panel/.test(annun), 'heading inside the bezel');
-    assert((annun.match(/class="adv-row"/g) || []).length === 9, 'nine keys inside the bezel');
+    assert((annun.match(/class="adv-row"/g) || []).length === 8, 'eight keys inside the bezel');
     state.view = 'ocean';
   });
   await it('each key reads call, then station large, then figure', async () => {
@@ -1933,15 +1916,13 @@ await describe('ui', async () => {
     ui.render();
     assert(nodes.app.innerHTML.includes('<div class="deck ocean">'), 'ocean deck marked');
   });
-  await it('a day with bar or closed-season cards keeps the wide layout packed (no gap above the countdown)', async () => {
+  await it('a day with closed-season cards keeps the wide layout packed (no gap above the countdown)', async () => {
     const fs = await import('fs');
     const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
     const day = state.days[state.sel],
       d0 = day.d0;
     const zone = day.zones.find(z => z.z.id === state.zsel) || day.zones[0];
-    const barWin = zone.barWin;
-    // a bar warning, and a date two weeks before a closed season starts
-    zone.barWin = [{ a: new Date(+d0 + 11 * 36e5), b: new Date(+d0 + 15 * 36e5), max: 3 }];
+    // a date two weeks before a closed season starts
     day.d0 = new Date(d0.getFullYear(), 9, 25);
     state.zsel = zone.z.id;
     state.tab = 'plan';
@@ -1955,16 +1936,14 @@ await describe('ui', async () => {
         assert(!/class="alert /.test(colC), view + ': a caution card still sits in the sites column');
         const notes = html.slice(html.indexOf('class="notes"'), html.indexOf('class="grid"'));
         assert(notes.includes('Closed season coming up'), view + ': closed season card missing');
-        if (view === 'ocean') assert(notes.includes('Bar · stay off it'), 'bar card missing');
       }
     } finally {
-      zone.barWin = barWin;
       day.d0 = d0;
       state.view = 'ocean';
     }
     // a day with nothing to say leaves no empty row behind
     ui.render();
-    if (!zone.barWin.length && !/Closed season/.test(nodes.app.innerHTML))
+    if (!/Closed season/.test(nodes.app.innerHTML))
       assert(!nodes.app.innerHTML.includes('class="notes"'), 'empty cautions row');
     const wide = css.slice(css.indexOf('@media (min-width: 1180px)'));
     assert(
@@ -3674,31 +3653,27 @@ await describe('full review, December 2026', async () => {
       activeClosures(new Date(2027, 2, d), ZONES[0]).some(c => /spanish mackerel/i.test(c.title));
     assert(shut(1) && shut(21) && !shut(22), 'the tip’s dates are the closure’s');
   });
-  await it('9: bar risk is on the panel, one colour everywhere, and never on a river session', () => {
-    show(calm());
-    const d = state.days[0];
-    const z = d.zones[0];
-    const at = max => {
-      z.barMax = max;
-      z.barWin = max >= 2 ? [{ a: dayAt(d, 13), b: dayAt(d, 15), max }] : [];
-      ui.render();
-      return nodes.app.innerHTML;
-    };
-    const lamp = html => html.match(/data-st="(\w+)"[^>]*>(?:(?!data-st)[\s\S])*?>Bar</)?.[1];
-    let html = at(2);
-    assert(lamp(html) === 'hold', 'panel at 2: ' + lamp(html));
-    assert(
-      /class="tag mid">bar risk/.test(html) && /<dd class="a num">Wind against tide 13:00–15:00/.test(html)
-    );
-    html = at(3);
-    assert(lamp(html) === 'nogo', 'panel at 3: ' + lamp(html));
-    assert(/class="tag bad">bar risk/.test(html) && /<dd class="r num">Wind against tide/.test(html), 'red');
-    assert(lamp(at(0)) === 'go', 'panel with none');
-    d.zones.forEach(q => q.hours.forEach(h => (h.bar = 3)));
-    assert(
-      advice.sessions(d, z, true).every(s => s.bar === 0),
-      'a river session carries bar risk'
-    );
+  await it('bar risk is nowhere in the app, whatever the wind and tide are doing', () => {
+    // a fresh onshore wind over the limits, so every run-out used to raise it
+    const raw = fixture({ wind: 16, gust: 22, swell: 0.9, period: 5, dir: 60 });
+    show(raw);
+    const pages = [];
+    for (const view of ['ocean', 'river'])
+      for (const z of ZONES)
+        for (let i = 0; i < state.days.length; i++) {
+          Object.assign(state, { tab: 'plan', view, zsel: z.id, sel: i });
+          ui.render();
+          pages.push(nodes.app.innerHTML);
+        }
+    Object.assign(state, { tab: 'log', view: 'ocean', sel: 0 });
+    ui.render();
+    pages.push(nodes.app.innerHTML);
+    // words on the page only; "rock bars" are a fishing spot, not a crossing
+    const words = pages.map(h => h.replace(/<[^>]+>/g, ' ').replace(/rock bars?/gi, '')).join(' ');
+    assert(words.length > 10000, 'nothing was drawn');
+    const left = words.match(/.{0,40}\b(bars?|wind against tide)\b.{0,40}/i);
+    assert(!left, left && left[0]);
+    state.tab = 'plan';
   });
   await it('a limit lamp never reads GO over a figure that breaks the limit', () => {
     // wind inside 10 kn for three hours at first light, 14 kn for the rest; gusts never inside, so no window

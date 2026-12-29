@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.6.1
+
+- **Bar risk is gone from the app.** None of the ramps has a bar worth worrying about when the
+  wind and swell are inside your limits. The bar card, its light on the caution panel, its line
+  on the top card, the "bar risk" tags and the bar tips in the ramp notes have all been removed.
+- It was only ever a warning, so no score, launch window or Go / No go call has changed. Your
+  wind, gust and swell limits are the same.
+
 ## 6.6.0
 
 - **The daily score is now the best ramp's own launch score.** It used to mix in the bite,

@@ -64,8 +64,8 @@ export function seaWord(T) {
 /**
  * The swell figure the limit is checked against: weighted for period, so
  * short, steep swell counts as more than its height, but never counted as
- * less than the forecast height. Long, lazy swell still breaks hard on a
- * shallow bar, so anything over the limit is a no go whatever its period.
+ * less than the forecast height. Long, lazy swell still breaks hard in
+ * shallow water, so anything over the limit is a no go whatever its period.
  */
 export const swellCheck = (swell, swellEff) => Math.max(swell, swellEff);
 
@@ -357,7 +357,7 @@ export function pointSeries(raw) {
 }
 
 /** Per ramp, per hour: the worst conditions across its 10, 15 and 20 km points. */
-export function zoneSeries(points, tideDir) {
+export function zoneSeries(points) {
   const buffer = TUNING.stormBufferHours;
   return ZONES.map(z =>
     points[0].map((_, k) => {
@@ -373,19 +373,6 @@ export function zoneSeries(points, tideDir) {
       const periods = out.map(h => h.period).filter(v => v != null);
       const period = periods.length ? Math.min(...periods) : null; // the short one is the one that hurts
       const swellEff = swell * periodFactor(period);
-      const td = tideDir[k] || { dir: 0, rate: 0 };
-
-      // wind against tide on the bar: a run-out into an onshore breeze
-      const onshoreBar = angDiff(mid.wdir, z.out) < TUNING.onshoreArc;
-      let bar = 0;
-      if (td.dir < 0 && td.rate > TUNING.barRunning) {
-        if (onshoreBar) bar += 1;
-        if (inn.wind >= TUNING.barWind) bar += 1;
-        if (swell >= TUNING.barSwell) bar += 1;
-        if (td.rate >= TUNING.barHard) bar += 1;
-        if (!onshoreBar) bar = Math.max(0, bar - 1);
-      }
-      bar = Math.round(clamp(bar * z.barF, 0, 3));
 
       return {
         t: mid.t,
@@ -402,10 +389,6 @@ export function zoneSeries(points, tideDir) {
         windIn: inn.wind,
         swellIn: inn.swell * (inn.borrowed ? z.shelterF : 1),
         swell20: out[2].swell * shelter,
-        tideDir: td.dir,
-        tideRate: td.rate,
-        bar,
-        onshoreBar,
         storm,
         stormNow: stormAt(k), // without the buffer: when the storm itself is forecast
         against: max(out.map(h => h.against)),
@@ -443,15 +426,7 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
 
   const refZ = ZONES.find(z => z.id === REFERENCE_ZONE);
   const tidePts = points[refZ.ptTide];
-  const lvl = tidePts.map(h => h.lvl);
-  const tideDir = lvl.map((_, k) => {
-    const a = lvl[k - 1],
-      b = lvl[k + 1];
-    if (a == null || b == null) return { dir: 0, rate: 0 };
-    const d = (b - a) / 2;
-    return { dir: Math.sign(d), rate: Math.abs(d) };
-  });
-  const zones = zoneSeries(points, tideDir);
+  const zones = zoneSeries(points);
   const allTides = extrema(tidePts.map(h => ({ t: h.t, v: h.lvl })));
 
   // ensemble members re-indexed by time so they line up with the forecast
@@ -588,19 +563,6 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
         score *= 1 - lerp(mean(over.slice(0, TUNING.topHours)), 0, TUNING.overLimitFull);
       }
       score = Math.round(score);
-      const barWin = [];
-      let rb = null;
-      for (const h of day) {
-        if (h.bar >= 2) {
-          if (!rb) rb = { a: h.t, b: h.t, max: h.bar };
-          rb.b = new Date(+h.t + HOUR);
-          rb.max = Math.max(rb.max, h.bar);
-        } else if (rb) {
-          barWin.push(rb);
-          rb = null;
-        }
-      }
-      if (rb) barWin.push(rb);
       const periods = day.map(h => h.period).filter(v => v != null);
       const stormy = day.filter(h => h.stormNow > 0);
       const win = windows(hours, from, to);
@@ -617,7 +579,6 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
         noSwell, // no swell forecast for the day, or the saved copy stops before it
         noWindow, // scored high enough to read as a Go, but had no window
         goodHrs,
-        barWin,
         prob: probability(zi, from, to),
         swell: min(day.map(h => h.swell)),
         swellMax: max(day.map(h => h.swell)),
@@ -634,7 +595,6 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
         ),
         swellIn: max(day.map(h => h.swellIn)),
         swell20: max(day.map(h => h.swell20)),
-        barMax: max(day.map(h => h.bar)),
         stormFrom: stormy.length ? stormy[0].t : null, // first fishing hour with storm risk
         stormMax: max(stormy.map(h => h.stormNow)) // 2 thunderstorm, 1 unstable
       };

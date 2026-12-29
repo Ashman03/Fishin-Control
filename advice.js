@@ -107,7 +107,7 @@ const COPY = {
   ],
   dusk: [
     'Last of the light',
-    'Second bite of the day. Slow down, rework the structure that produced this morning, and leave yourself enough light to get back over the bar.'
+    'Second bite of the day. Slow down, rework the structure that produced this morning, and leave yourself enough light to get back in.'
   ],
   run: [
     'Mid-tide run',
@@ -206,9 +206,6 @@ export function sessions(day, zone, river = null) {
     if (c.solunar)
       how +=
         ' The moon is overhead or underfoot inside this window — if you only get one session, take this one.';
-    const inWin = zone.hours.filter(h => h.t >= c.a && h.t < c.b);
-    // a river session never crosses the bar, so it carries no bar risk
-    const bar = !riverDay && inWin.length ? Math.max(...inWin.map(h => h.bar)) : 0;
     return {
       a: c.a,
       b: c.b,
@@ -216,7 +213,6 @@ export function sessions(day, zone, river = null) {
       title,
       how,
       where,
-      bar,
       kind: c.kind,
       tide: tidePhaseAt(new Date((+c.a + +c.b) / 2), day.tides),
       outside: outsideIsOut
@@ -285,7 +281,7 @@ export function launchNotes(zone, cfg) {
         (zone.period ? ' at ' + Math.round(zone.period) + ' s' : '') +
         ' at its worst, which is over your limit' +
         (zone.swellMax > cfg.maxSwell ? '' : ' once period is allowed for') +
-        '. Watch the bar and be honest about it.'
+        '.'
     );
   if (zone.chop >= 0.5)
     n.push(
@@ -293,7 +289,5 @@ export function launchNotes(zone, cfg) {
         zone.chop.toFixed(1) +
         ' m — expect it lumpier than the swell figure alone suggests.'
     );
-  if (['elliott', 'baffle'].includes(zone.z.id))
-    n.push('Shallow bar here. Cross on a making tide, never on a big run-out into the wind.');
   return n;
 }

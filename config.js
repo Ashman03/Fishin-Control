@@ -11,7 +11,7 @@
  * moving a sample point changes the forecast as surely as changing a weight.
  */
 
-export const APP_VERSION = '6.6.0';
+export const APP_VERSION = '6.6.1';
 export const TZ = 'Australia/Brisbane';
 
 /** The user's go / no-go limits. Swell is swell height, as BOM reports it. */
@@ -37,7 +37,6 @@ export const TUNING = Object.freeze({
   // Ranking only: an offshore wind leaves the water flatter close in, so a
   // ramp in the lee ranks a little higher. Never applied to the hard gate.
   leeRankBonus: 0.12,
-  onshoreArc: 70, // degrees either side of the run-out bearing
 
   // Soft adjustments to the ranking score. None of these ever turns a NO GO
   // into a GO or the reverse; only the user's limits do that.
@@ -116,12 +115,6 @@ export const TUNING = Object.freeze({
   riverGustStrong: 30,
   riverGustStrongPenalty: -20,
 
-  // bar risk: tide run in metres per hour
-  barRunning: 0.1,
-  barHard: 0.22,
-  barWind: 12,
-  barSwell: 0.6,
-
   // network
   fetchTimeoutMs: 15000,
   retryTimeoutMs: 5000, // the backup swell model, when the swell service has already hung once
@@ -148,7 +141,6 @@ export const MODELS = Object.freeze({
  *   mlat/mlon  the ramp itself (map pin, directions link)
  *   out        compass bearing you run out on; sample points sit along it
  *   exposed    compass arc of onshore wind for the ramp (ranking only)
- *   barF       how unforgiving the bar is (1 = shallow and nasty, 0.45 = trained)
  *   shelterF   applied ONLY if this ramp's wave data had to be borrowed from a
  *              neighbouring grid cell, e.g. inside the bay where wave models
  *              do not resolve the coastline
@@ -163,12 +155,10 @@ export const ZONES = [
     mlon: 152.042,
     out: 60,
     exposed: [30, 140],
-    barF: 1,
     shelterF: 1,
     drive: 7,
     bom: 'capricornia',
-    grounds:
-      'Northern limit of your range. The creek system first, then 5–15 km out off Rules Beach. The bar wants swell under a metre and plenty of water under you.'
+    grounds: 'Northern limit of your range. The creek system first, then 5–15 km out off Rules Beach.'
   },
   {
     id: 'miara',
@@ -178,7 +168,6 @@ export const ZONES = [
     mlon: 152.16,
     out: 45,
     exposed: [20, 130],
-    barF: 1,
     shelterF: 1,
     drive: 3,
     bom: 'capricornia',
@@ -192,7 +181,6 @@ export const ZONES = [
     mlon: 152.41,
     out: 45,
     exposed: [20, 140],
-    barF: 0.45,
     shelterF: 1,
     drive: 0,
     bom: 'capricornia',
@@ -207,12 +195,10 @@ export const ZONES = [
     mlon: 152.49,
     out: 70,
     exposed: [30, 150],
-    barF: 1,
     shelterF: 1,
     drive: 0,
     bom: 'herveyBay',
-    grounds:
-      'Close reefs and rubble 4–12 km out plus the artificial reef ground. Shallow bar — making tide only, and only with the swell well down.'
+    grounds: 'Close reefs and rubble 4–12 km out plus the artificial reef ground.'
   },
   {
     id: 'woodgate',
@@ -222,7 +208,6 @@ export const ZONES = [
     mlon: 152.56,
     out: 67.5,
     exposed: [0, 140],
-    barF: 0.8,
     shelterF: 0.6,
     drive: 9,
     bom: 'herveyBay',
