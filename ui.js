@@ -1123,7 +1123,7 @@ function renderOcean() {
       }
       ${fig('Wind', span(lo('wind'), hi('wind'), 0) + ' kn ' + dir)}
       ${fig('Gusts', 'to ' + Math.round(hi('gust')) + ' kn')}
-      ${best.noSwell ? '' : fig('Close in', hi('swellIn').toFixed(1) + ' m') + fig('At 20 km', hi('swell20').toFixed(1) + ' m')}
+      ${best.noSwell ? '' : fig('At 20 km', hi('swell20').toFixed(1) + ' m')}
       ${!best.noSwell && hi('swellChk') - hi('swell') >= 0.05 ? fig('Counts as', hi('swellChk').toFixed(1) + ' m') : ''}
       ${!best.noSwell && hi('chop') >= 0.3 ? fig('Chop', hi('chop').toFixed(1) + ' m') : ''}
     </dl>`;
@@ -1219,9 +1219,9 @@ function renderOcean() {
       </div>
       <p class="sub">${zone.period ? `Swell period is around ${Math.round(zone.period)} seconds: ${seaWord(zone.period)}` : 'Swell period is missing for this day'}.</p>
       <details data-key="cond"><summary><span>How to read this chart</span></summary>
-        <p class="sub">Swell is the figure checked against your limit (weighted for period, never less than
-        the forecast height) and reads on the left scale; wind and gusts read on the right. Dotted lines are
-        your limits, with their figures in the margins. Green shading marks every hour that clears all three,
+        <p class="sub">Swell is every swell in the forecast added together, as checked against your limit
+        (weighted for period, never less than the forecast height). It reads on the left scale, wind and
+        gusts on the right. Dotted lines are your limits, with their figures in the margins. Green shading marks every hour that clears all three,
         and white hatching any hour with a storm forecast. Figures are the worst of the 10, 15 and 20 km
         points on the bearing you run out on.</p>
       </details>
@@ -1275,7 +1275,8 @@ function renderOcean() {
       Forecasts from Open-Meteo: wind from its best-match model with ECMWF IFS 9 km, NOAA GFS and DWD ICON as
       cross-checks; swell from its best-match wave model with ECMWF WAM, NOAA GFS-Wave and Météo-France as
       cross-checks; probability from the ECMWF and NOAA ensembles. Each ramp is sampled at 2, 10, 15 and 20 km
-      offshore along its run-out bearing and scored on the worst of the outer three. Sun and moon are computed
+      offshore along its run-out bearing and scored on the worst of the outer three. The wave forecast comes in
+      boxes about 8 km across, so its swell is for open water, not right at the ramp. Sun and moon are computed
       on the device.</p></details>
       <p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0).
       Coastline from <a href="https://www.soest.hawaii.edu/pwessel/gshhg/" target="_blank" rel="noopener">GSHHG</a> (Wessel and Smith, LGPL).

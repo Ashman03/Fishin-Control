@@ -60,7 +60,9 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
 
 - **The limits are compared in exactly one place:** `passes()` in `model.js`. Charts,
   scores, windows and the ensemble probability all call it. Swell meets the limit as
-  `swellCheck()`: weighted for period, never less than the forecast height.
+  `swellCheck()`: weighted for period, never less than the forecast height. The height is every
+  swell in the forecast added together (`combinedSwell()`), not only the biggest one; where the feed names only
+  the biggest, as the archive does before mid-2025, it is the whole sea less the wind chop.
 - **A GO needs a launch window.** A ramp with no 2-hour window scores `capNoWindow` (74)
   at most and ranks below any ramp with one. Windows also end at an hour with no wind or
   gust figure (`gap`) and at a forecast thunderstorm (`windowRules()` in `model.js`).
@@ -166,7 +168,7 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
 Needs Node 18+ for the tests and tools only; the site itself needs nothing.
 
 ```
-npm test             # 296 tests, no dependencies, clock pinned to Queensland time
+npm test             # 298 tests, no dependencies, clock pinned to Queensland time
 npm run bundle       # dist/fishin-control.html — whole app in one file, for local preview
 npm run lint         # Prettier formatting check (npm run format to fix)
 ```

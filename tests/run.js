@@ -958,6 +958,55 @@ await describe('model', async () => {
     const d = model.build(altWind(calm(), 30, true), { cfg: CFG }).days[0];
     assert(d.agree.level !== 'low', 'a night-only difference should not count: ' + d.agree.level);
   });
+  await it('swell is every swell added together, so two under the limit cannot slip past it', () => {
+    near(model.combinedSwell(0.3, 0.4), 0.5, 1e-9, 'adds as energy');
+    near(model.combinedSwell(0.7, null, undefined), 0.7, 1e-9, 'a missing second swell adds nothing');
+    const at = (first, second, third) => {
+      const s = calm();
+      s.mar.forEach(p => {
+        const fill = v => p.hourly.time.map(() => v);
+        p.hourly.swell_wave_height = fill(first);
+        p.hourly.secondary_swell_wave_height = fill(second);
+        if (third != null) p.hourly.tertiary_swell_wave_height = fill(third);
+      });
+      return model.build(s, { cfg: CFG }).days[0].zones.find(z => z.z.id === 'burnett');
+    };
+    assert(at(0.6, 0).win.length, 'one 0.6 m swell is inside 0.7 m');
+    const two = at(0.6, 0.6);
+    near(two.swellMax, 0.849, 0.001, 'two of them');
+    assert(!two.win.length && !two.goodHrs, 'two 0.6 m swells passed a 0.7 m limit');
+    near(at(0.4, 0.4, 0.4).swellMax, 0.693, 0.001, 'the backup model has a third');
+    // no swell split at all: the total wave height stands in, with nothing added to it
+    const total = calm();
+    total.mar.forEach(p => {
+      p.hourly.swell_wave_height = p.hourly.time.map(() => null);
+      p.hourly.secondary_swell_wave_height = p.hourly.time.map(() => 0.5);
+      p.hourly.wave_height = p.hourly.time.map(() => 0.6);
+    });
+    near(model.build(total, { cfg: CFG }).days[0].zones.find(z => z.z.id === 'burnett').swellMax, 0.6, 1e-9);
+  });
+  await it('with no second swell figure, swell is the whole sea less the wind chop, never under the biggest', () => {
+    const at = (biggest, sea, chop) => {
+      const s = calm();
+      s.mar.forEach(p => {
+        const fill = v => p.hourly.time.map(() => v);
+        delete p.hourly.secondary_swell_wave_height;
+        p.hourly.swell_wave_height = fill(biggest);
+        p.hourly.wave_height = fill(sea);
+        p.hourly.wind_wave_height = fill(chop);
+      });
+      return model.build(s, { cfg: CFG }).days[0].zones.find(z => z.z.id === 'burnett').swellMax;
+    };
+    near(at(0.6, 1, 0.6), 0.8, 1e-9, 'a swell left out');
+    near(at(0.6, 0.5, 0.6), 0.6, 1e-9, 'never under the biggest');
+    near(at(0.6, null, 0.3), 0.6, 1e-9, 'no total to work from');
+  });
+  await it('the second swell is asked for, inside the ten-field budget', () => {
+    for (const vars of [data.MARINE_VARS, data.WAVE_VARS]) {
+      const list = vars.split(',');
+      assert(list.includes('secondary_swell_wave_height') && list.length <= 10, vars);
+    }
+  });
   await it('sea state is compared as total wave height, not the swell partition', () => {
     // an alternate wave model that labels nearly all of the same sea as wind-sea, not swell
     const s = calm();
@@ -2020,7 +2069,7 @@ await describe('ui', async () => {
     const hero = html.slice(html.indexOf('class="panel hero"'), html.indexOf('class="panel week"'));
     const ro = hero.match(/<dl class="readout">([\s\S]*?)<\/dl>/);
     assert(ro, 'no readout in the hero');
-    ['Best ramp', 'Swell', 'Wind', 'Gusts', 'Close in', 'At 20 km'].forEach(k =>
+    ['Best ramp', 'Swell', 'Wind', 'Gusts', 'At 20 km'].forEach(k =>
       assert(ro[1].includes(`<dt>${k}</dt>`), k)
     );
     assert(!/class="pills?\b/.test(html), 'pills still drawn');
@@ -2703,7 +2752,7 @@ await describe('flight log', async () => {
           H.wave_height = H.swell_wave_height.map(v => v + 0.1);
           H.swell_wave_period = times.map(() => 10);
           H.wave_period = times.map(() => 8);
-          H.swell_wave_direction = times.map(() => 110);
+          H.secondary_swell_wave_height = times.map(() => 0);
           H.wind_wave_height = times.map(() => 0.2);
           H.sea_level_height_msl = times.map((_, k) => Math.sin((k / 12.42) * 2 * Math.PI));
           H.sea_surface_temperature = times.map(() => 24);
