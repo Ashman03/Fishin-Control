@@ -172,7 +172,7 @@ const alertBox = (kind, title, body, extra = '') =>
 const notice = (title, body) => alertBox('no', title, `<p class="sub">${body}</p>`);
 
 /**
- * The day's cautions (bar, closed seasons) in a row of their own under the
+ * The day's cautions (closed seasons) in a row of their own under the
  * sites, not at the foot of the sites column: they come and go by the day, and
  * a column that grows with them pushed the panel and countdown apart on a
  * wide screen. Nothing at all when there are none.
@@ -409,36 +409,6 @@ function tabs() {
 /** A section heading: spaced capitals, with a quieter note on the right. */
 const sect = (title, note = '') => `<h2 class="sect">${title}${note ? ` <span>${note}</span>` : ''}</h2>`;
 
-/** Bar risk is amber, or red when it says to stay off: one colour wherever it shows. */
-const barKey = level => (level >= 3 ? 'no' : 'mid');
-
-/** The hours the bar warning covers; `max` keeps it short: "13:00–15:00 +1". */
-function barTimes(zone, max = Infinity) {
-  const w = zone.barWin;
-  const more = w.length - max;
-  return (
-    w
-      .slice(0, max)
-      .map(x => hhmm(x.a) + '–' + hhmm(x.b))
-      .join(', ') + (more > 0 ? ' +' + more : '')
-  );
-}
-
-function barCard(zone) {
-  if (!zone.barWin.length) return '';
-  const worst = Math.max(...zone.barWin.map(w => w.max));
-  return alertBox(
-    barKey(worst),
-    worst >= 3 ? 'Bar · stay off it' : 'Bar · wind against tide',
-    `<p class="sub">${barTimes(zone)} at ${esc(zone.z.ramp.split(',')[0])}.
-    A run-out into an onshore breeze stands the bar up regardless of what the swell number says.
-    ${worst >= 3 ? 'Plan to stay off the bar through these hours.' : 'Treat it with respect, and never cross on the last of the run-out into wind.'}</p>
-    <p class="sub">Indicative only: worked out from one tide curve off Burnett Heads, not this bar's own tide.
-    Check the <a href="https://www.msq.qld.gov.au/Tides/Tide-tables" target="_blank" rel="noopener">MSQ tide tables</a>
-    and look at the bar before you cross.</p>`
-  );
-}
-
 /** A source that answered just now; the phone's saved copy is not up. */
 const live = x => x.ok && !x.saved;
 const sourceWord = x => (x.saved ? ['mid', 'saved'] : x.ok ? ['go', 'ok'] : ['no', 'down']);
@@ -520,7 +490,6 @@ export function rampTags(day, z, cfg) {
     (w
       ? `<span class="tag ok">window ${hhmm(w.a)}–${hhmm(w.b)}</span>`
       : `<span class="tag">${z.goodHrs} h ok · no window</span>`) +
-    (z.barMax >= 2 ? `<span class="tag ${barKey(z.barMax) === 'no' ? 'bad' : 'mid'}">bar risk</span>` : '') +
     (z.prob != null ? `<span class="tag">${z.prob}% chance</span>` : '')
   );
 }
@@ -583,13 +552,6 @@ function cautionPanel(day, zone) {
         ? (zone.stormMax === 2 ? 'risk from ' : 'unstable from ') + hhmm(zone.stormFrom)
         : 'none forecast'
     ],
-    // the bar card's own colours: amber to treat with care, red to stay off it
-    [
-      'Bar',
-      zone.barMax >= 2 ? (barKey(zone.barMax) === 'no' ? 'nogo' : 'hold') : 'go',
-      zone.barMax >= 2 ? barTimes(zone, 1) : 'no warning',
-      zone.barMax >= 2 ? 'wind against tide ' + barTimes(zone) : ''
-    ],
     ['Rules', closed.length ? 'hold' : 'go', closed.length ? closed.length + ' closed' : 'all open']
   ];
   return advisoryHTML(rows, 'Caution and advisory panel for ' + zone.z.name);
@@ -611,7 +573,7 @@ function advisoryHTML(rows, label) {
     .filter(count)
     .map(st => count(st) + ' ' + STATUS[st])
     .join(' · ');
-  const list = `<div class="adv tiles${rows.length === 9 ? ' nine' : ''}" role="list" aria-label="${esc(label)}">
+  const list = `<div class="adv tiles" role="list" aria-label="${esc(label)}">
     ${rows
       .map(
         ([k, st, v, full]) => `<div class="adv-row" role="listitem" data-st="${st}">
@@ -845,8 +807,8 @@ function tideSection(day) {
         <div><div class="k">Bite</div><div class="v num" style="color:${light(day.bite, LINES.bite)}">${day.bite}</div></div>
       </div>
       <p class="sub">Green bands are the major feeding periods, when the moon is directly
-      overhead or underfoot. Tide times are modelled 10 km off Burnett Heads rather than official —
-      check the MSQ table before you plan a bar crossing.</p>
+      overhead or underfoot. Tide times are modelled 10 km off Burnett Heads rather than official,
+      so check the MSQ table when the exact time matters.</p>
       ${day.hint ? `<p class="sub hint">${esc(day.hint.text)}</p>` : ''}
     </div>
   </section>`;
@@ -865,7 +827,7 @@ function flightPlan(ss, river = false) {
         s => `
       <div class="sess">
         <div class="when"><b class="num">${hhmm(s.a)}–${hhmm(s.b)}</b><i>${s.hrs} h · ${s.tide}</i></div>
-        <div class="what"><div class="t">${s.title}${s.bar >= 2 ? ` <span class="risk ${barKey(s.bar)}">· bar risk</span>` : ''}</div>
+        <div class="what"><div class="t">${s.title}</div>
           <div class="d">${s.how}</div>
         </div>
       </div>`
@@ -1140,7 +1102,6 @@ function renderOcean() {
   const times = x => hhmm(x.a) + '–' + hhmm(x.b);
   const others = best.win.filter(x => x !== w);
   const fig = (name, value) => `<div><dt>${name}</dt><dd class="num">${value}</dd></div>`;
-  const barC = barKey(best.barMax) === 'no' ? 'r' : 'a';
   const readout = `<dl class="readout">
       <div class="wide"><dt>Best ramp</dt><dd${rampKey !== 'r' ? ` class="${rampKey}"` : ''}>${esc(short(best.z.name))}</dd></div>
       <div${w && !others.length && w.b > now ? '' : ' class="wide"'}><dt>${w ? 'Window' : 'Figures for'}</dt><dd class="num">${
@@ -1165,7 +1126,6 @@ function renderOcean() {
       ${best.noSwell ? '' : fig('Close in', hi('swellIn').toFixed(1) + ' m') + fig('At 20 km', hi('swell20').toFixed(1) + ' m')}
       ${!best.noSwell && hi('swellChk') - hi('swell') >= 0.05 ? fig('Counts as', hi('swellChk').toFixed(1) + ' m') : ''}
       ${!best.noSwell && hi('chop') >= 0.3 ? fig('Chop', hi('chop').toFixed(1) + ' m') : ''}
-      ${best.barMax >= 2 ? `<div class="wide"><dt>Bar</dt><dd class="${barC} num">Wind against tide ${barTimes(best, 2)}</dd></div>` : ''}
     </dl>`;
 
   return `${banners(day)}${freshGoBanner()}
@@ -1243,7 +1203,7 @@ function renderOcean() {
         </div>
       </section>
     </div>
-    ${notes(barCard(zone), closuresCard(day, zone))}
+    ${notes(closuresCard(day, zone))}
 
     <div class="grid">
   <section class="cond">
@@ -1449,8 +1409,8 @@ function renderLog() {
           : ''
       }
       <p class="sub">Each row is the average rating, then the number of sessions. Once a pattern has enough sessions
-      behind it, it nudges the bite score by a few points either way. It never touches the safety side: wind,
-      swell and bar calls stay as they are.</p>
+      behind it, it nudges the bite score by a few points either way. It never touches the safety side: wind
+      and swell calls stay as they are.</p>
     </div></section>`
         : `<section>${sect('What your log says')}<div class="panel"><p class="sub">Log four or more sessions and this turns into your own pattern
       summary: which tide, moon and ramp actually produce for you.</p></div></section>`
