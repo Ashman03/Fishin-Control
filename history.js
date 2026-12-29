@@ -31,8 +31,9 @@ export const HISTORY_FORMAT = 1;
  * Raise this when a launch, bite or river score changes, so the stored days are
  * scored again and the Flight log agrees with the forecast. 2: wind counts on
  * the rivers. 3: no go ramps are spread by how far over the limits they are.
+ * 4: swell is every swell added together, not only the biggest.
  */
-export const SCORE_RULE = 3;
+export const SCORE_RULE = 4;
 export const HISTORY_BRANCH = 'history-data';
 export const HISTORY_BASE = `https://raw.githubusercontent.com/Ashman03/Fishin-Control/${HISTORY_BRANCH}/`;
 export const summaryUrl = () => HISTORY_BASE + 'summary.json';

@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.7.0
+
+- **Swell now counts every swell in the forecast, not only the biggest.** Two 0.6 m swells
+  crossing make about 0.85 m, but the app read 0.6 m and let it under your 0.7 m limit. Swell
+  figures read a little higher, and some launch windows close. The limit itself is unchanged.
+- **"Close in" is gone from the top card.** The wave forecast comes in boxes about 8 km across,
+  so that figure was really from 9 to 13 km out, not close in.
+- The Flight log is scored again to match, at the next update after the release.
+
 ## 6.6.1
 
 - **Bar risk is gone from the app.** None of the ramps has a bar worth worrying about when the

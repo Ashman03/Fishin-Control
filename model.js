@@ -240,6 +240,21 @@ export function extrema(series) {
 
 /* ── Series ─────────────────────────────────────────────────────────────── */
 
+/**
+ * Every swell in the water as one height. The forecast lists up to three, and
+ * `swell_wave_height` is only the biggest: 0.6 m from the east crossing 0.6 m
+ * from the north-east is 0.85 m of swell, not 0.6. Heights add as energy does.
+ */
+export const combinedSwell = (biggest, ...others) => Math.hypot(biggest, ...others.map(h => h ?? 0));
+
+/**
+ * The same when the feed names only the biggest swell, as the archive does
+ * before mid-2025: what is left of the whole sea once the wind chop is out. It
+ * reads about 3 cm high against `combinedSwell`, the safe side to be out on.
+ */
+const swellLeftOver = (biggest, sea, chop) =>
+  sea == null || chop == null ? biggest : Math.max(biggest, Math.sqrt(Math.max(0, sea * sea - chop * chop)));
+
 const hasWaves = h => !!h && (hasData(pickVar(h, 'swell_wave_height')) || hasData(pickVar(h, 'wave_height')));
 
 /**
@@ -313,6 +328,8 @@ export function pointSeries(raw) {
     };
     const w = {
       swell: v(W, 'swell_wave_height'),
+      swell2: v(W, 'secondary_swell_wave_height'),
+      swell3: v(W, 'tertiary_swell_wave_height'),
       wave: v(W, 'wave_height'),
       sp: v(W, 'swell_wave_period'),
       wp: v(W, 'wave_period'),
@@ -327,7 +344,13 @@ export function pointSeries(raw) {
       lAt = alignTo(times, lvlBlock);
     return times.map((t, k) => {
       const m = wAt[k];
-      const swell = w.swell[m] ?? w.wave[m] ?? 0;
+      // with no swell figure the total stands in, and already holds every swell
+      const swell =
+        w.swell[m] == null
+          ? (w.wave[m] ?? 0)
+          : w.swell2[m] == null
+            ? swellLeftOver(w.swell[m], w.wave[m], w.chop[m])
+            : combinedSwell(w.swell[m], w.swell2[m], w.swell3[m]);
       const gap = f.wind[k] == null || f.gust[k] == null;
       const wind = f.wind[k] ?? 0,
         wdir = f.dir[k] ?? 0,
@@ -387,7 +410,6 @@ export function zoneSeries(points) {
         sea: max(out.map(h => h.sea)) * shelter,
         sst: mid.sst,
         windIn: inn.wind,
-        swellIn: inn.swell * (inn.borrowed ? z.shelterF : 1),
         swell20: out[2].swell * shelter,
         storm,
         stormNow: stormAt(k), // without the buffer: when the storm itself is forecast
@@ -593,7 +615,6 @@ export function build(raw, { cfg, log = [], now = new Date() }) {
           day.map(h => h.wdir),
           day.map(h => h.wind)
         ),
-        swellIn: max(day.map(h => h.swellIn)),
         swell20: max(day.map(h => h.swell20)),
         stormFrom: stormy.length ? stormy[0].t : null, // first fishing hour with storm risk
         stormMax: max(stormy.map(h => h.stormNow)) // 2 thunderstorm, 1 unstable

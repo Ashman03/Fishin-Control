@@ -32,13 +32,15 @@ export const FORECAST_VARS =
 // The fallback wave model is asked only for what it is the fallback FOR, so a
 // model without currents or sea temperature can't turn a swell rescue into an error.
 export const WAVE_VARS =
-  'wave_height,wave_period,swell_wave_height,swell_wave_period,swell_wave_direction,wind_wave_height,sea_level_height_msl';
+  'wave_height,wave_period,swell_wave_height,swell_wave_period,secondary_swell_wave_height,tertiary_swell_wave_height,wind_wave_height,sea_level_height_msl';
 // What the backup wave model is held to. NOAA GFS-Wave has never sent tide
-// heights, so their absence there is expected, not a change worth a warning.
-export const BACKUP_CHECKED = WAVE_VARS.replace(',sea_level_height_msl', '');
-// ocean_current_* include the tidal stream (direction is where the water is going)
+// heights, so their absence there is expected, not a change worth a warning. Its
+// third swell is nearly always 0, so losing that alone isn't worth one either.
+export const BACKUP_CHECKED = WAVE_VARS.replace(/,(sea_level_height_msl|tertiary_swell_wave_height)/g, '');
+// ocean_current_* include the tidal stream (direction is where the water is going).
+// The main model splits swell in two; only the backup has a third.
 export const MARINE_VARS =
-  'wave_height,wave_period,swell_wave_height,swell_wave_period,swell_wave_direction,' +
+  'wave_height,wave_period,swell_wave_height,swell_wave_period,secondary_swell_wave_height,' +
   'wind_wave_height,sea_level_height_msl,sea_surface_temperature,ocean_current_velocity,ocean_current_direction';
 
 /**
@@ -59,7 +61,8 @@ export const FIELDS = Object.freeze({
   wave_period: [null, 'wave period'],
   swell_wave_height: ['m', 'swell height'],
   swell_wave_period: [null, 'swell period'],
-  swell_wave_direction: [null, 'swell direction'],
+  secondary_swell_wave_height: ['m', 'second swell'],
+  tertiary_swell_wave_height: ['m', 'third swell'],
   wind_wave_height: ['m', 'chop'],
   sea_level_height_msl: ['m', 'tide heights'],
   sea_surface_temperature: [null, 'sea temperature'],
@@ -491,7 +494,7 @@ export function sampleData() {
       wave_period: [],
       swell_wave_height: [],
       swell_wave_period: [],
-      swell_wave_direction: [],
+      secondary_swell_wave_height: [],
       wind_wave_height: [],
       sea_level_height_msl: [],
       sea_surface_temperature: [],
@@ -506,7 +509,7 @@ export function sampleData() {
       H.wave_height.push(+(sw * 1.12).toFixed(2));
       H.swell_wave_period.push(per);
       H.wave_period.push(per - 1);
-      H.swell_wave_direction.push(135);
+      H.secondary_swell_wave_height.push(0);
       H.wind_wave_height.push(+(sw * 0.4).toFixed(2));
       H.sea_level_height_msl.push(
         +(1.25 * Math.sin((2 * Math.PI * i) / 12.42) + 0.35 * Math.sin((2 * Math.PI * i) / 25.8 + 1)).toFixed(
