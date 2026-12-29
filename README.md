@@ -151,7 +151,7 @@ is GSHHG full-resolution data (LGPL — see `coastline-LICENSE.txt`), embedded i
   spreads into columns (`.deck`, `.col-a/b/c`, `.tmsec`, `.advsec`, `.grid`). The Ocean
   page is a grid (`.deck.ocean`) so nothing leaves a hole: the countdown runs as a strip
   under the score and chart, then the panel, with the launch sites after it, or beside it
-  in a third column from 1180 px. The day's bar and closed-season cards sit in a row of
+  in a third column from 1180 px. The day's closed-season cards sit in a row of
   their own (`.notes`) under the sites (Ocean) or the panel (Rivers), so a long day never
   stretches the sites column and spreads the score, countdown and panel apart. The cards
   below sit in rows whose neighbours end near enough level (`.deck > .grid`, by

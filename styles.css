@@ -910,10 +910,6 @@ ul.tight li {
   .adv.tiles .adv-row:last-child:nth-child(4n + 3) {
     grid-column: span 2;
   }
-  /* the ocean panel's nine stations: three rows of three */
-  .adv.tiles.nine {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 /* ── 7-day forecast: one bar per day, dashed lines at its green and amber lines ── */
@@ -1262,13 +1258,6 @@ ul.tight li {
 .what .d {
   font-size: 13.5px;
   color: var(--mute);
-}
-.risk {
-  color: var(--mid);
-  font-size: 12px;
-}
-.risk.no {
-  color: var(--no);
 }
 .bars {
   display: flex;
